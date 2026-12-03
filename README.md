@@ -82,7 +82,7 @@ FrontendとBackendを分離した構成を採用します。
 ## Project Structure
 
 ```text
-thanks-archive/
+Memoria/
 ├── frontend/
 │   ├── public/
 │   │   └── images/
