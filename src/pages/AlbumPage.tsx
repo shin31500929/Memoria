@@ -299,7 +299,7 @@ function AlbumPage({onBack}: AlbumPageProps) {
           </HTMLFlipBook>
         </div>
 
-  //条件演算子：ページ情報の表示
+        {/* 条件演算子：ページ情報の表示 */}
         <div className="album-status">
           <span>
             {bookState
