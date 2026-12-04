@@ -37,7 +37,7 @@ function LandingPage({ onOpenAlbum }: LandingPageProps) {//onOpenAlbumプロッ�
             私たちが一緒に過ごした時間を、一冊の本に。
           </p>
 
-        //ボタンのイベント処理
+          {/* ボタンのイベント処理 */}
           <button
             type="button"
             className="open-button"
