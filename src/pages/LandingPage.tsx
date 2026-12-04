@@ -1,11 +1,12 @@
-
 import '../App.css'
 
+//Propsの型定義
 type LandingPageProps = {
   onOpenAlbum: () => void
 }
 
-function LandingPage({ onOpenAlbum }: LandingPageProps) {
+//コンポーネントの定義
+function LandingPage({ onOpenAlbum }: LandingPageProps) {//onOpenAlbumプロップスを分割代入
   return (
     <main className="landing">
       <header className="header">
@@ -36,6 +37,7 @@ function LandingPage({ onOpenAlbum }: LandingPageProps) {
             私たちが一緒に過ごした時間を、一冊の本に。
           </p>
 
+        //ボタンのイベント処理
           <button
             type="button"
             className="open-button"

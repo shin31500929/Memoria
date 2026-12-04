@@ -1,20 +1,22 @@
-
 import { useState } from 'react'
-import HTMLFlipBook, {
-  type BookSnapshot,
+import HTMLFlipBook, {              //ページをめくる機能を持つコンポーネント
+  type BookSnapshot,                //本の現在の状態を表す型
 } from '@gullabs/react-flipbook'
-import './AlbumPage.css'
+import './AlbumPage.css'            //アルバム画面のデザイン
 
+//Propsの型定義
 type AlbumPageProps = {
     onBack: () => void
 }
 
 function AlbumPage({onBack}: AlbumPageProps) {
+//useState：アルバムの状態管理
   const [bookState, setBookState] = useState<{
     page: number
     pageCount: number
   } | null>(null)
 
+//syncBookState：関数の定義
   const syncBookState = (snapshot: BookSnapshot) => {
     setBookState({
       page: snapshot.page,
@@ -51,19 +53,19 @@ function AlbumPage({onBack}: AlbumPageProps) {
 <HTMLFlipBook
   width={320}
   height={460}
-  sizing="responsive"
+  sizing="responsive"   //レスポンシブ対応
   minWidth={280}
   maxWidth={640}
   minHeight={400}
   maxHeight={760}
-  usePortrait={true}
-  autoSize={true}
+  usePortrait={true}        //縦向き表示
+  autoSize={true}           //サイズの自動調整
   hardCovers={true}
-  flippingTime={1000}
-  drawShadow={true}
-  maxShadowOpacity={0.3}
-  foldCornerOnHover={true}
-  allowTouchScroll={false}
+  flippingTime={1000}       //ページめくりの時間(ミリ秒）
+  drawShadow={true}         //影の描画
+  maxShadowOpacity={0.3}    //影の最大不透明度
+  foldCornerOnHover={true}  //ホバー時にページの角を折る表現
+  allowTouchScroll={false}  //タッチ操作によるスクロールを許可しない設定
   controls="visible"
   controlLabels={{
     previous: '前のページ',
@@ -297,6 +299,7 @@ function AlbumPage({onBack}: AlbumPageProps) {
           </HTMLFlipBook>
         </div>
 
+  //条件演算子：ページ情報の表示
         <div className="album-status">
           <span>
             {bookState

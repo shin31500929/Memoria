@@ -6,9 +6,11 @@ import AlbumPage from './pages/AlbumPage'
 type CurrentPage = 'landing' | 'album'
 
 function App() {
+  //useStateによる状態管理
   const [currentPage, setCurrentPage] =
     useState<CurrentPage>('landing')
 
+  //条件分岐
   if (currentPage === 'album') {
     return (
       <AlbumPage
@@ -16,7 +18,7 @@ function App() {
       />
     )
   }
-
+  //LandingPageの表示
   return (
     <LandingPage
       onOpenAlbum={() => setCurrentPage('album')}
