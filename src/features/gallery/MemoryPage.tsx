@@ -11,19 +11,19 @@ function MemoryPage({ memory, pageNumber }: MemoryPageProps) {
   return (
     <div className="album-leaf">
       <div className="album-leaf-inner memory-content">
-        //pageNumber:文字列操作
+        {/* pageNumber:文字列操作 */}
         <span className="page-number">
           {String(pageNumber).padStart(2, '0')}
         </span>
 
-        //memory.date:オブジェクトのプロパティへのアクセス
+        {/* memory.date:オブジェクトのプロパティへのアクセス */}
         <span className="section-label">
           OUR MEMORIES · {memory.date}
         </span>
 
         <h2>{memory.title}</h2>
 
-        //三項演算子：写真の有無による表示切り替え
+        {/* 三項演算子：写真の有無による表示切り替え */}
         {memory.photo ? (
           <img
             className="memory-photo"
