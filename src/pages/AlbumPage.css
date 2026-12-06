@@ -221,7 +221,7 @@
 .memory-photo {
   width: 100%;
   aspect-ratio: 4 / 5;
-  display: flex;
+  display: block;
   align-items: center;
   justify-content: center;
   color: #fff8ed;

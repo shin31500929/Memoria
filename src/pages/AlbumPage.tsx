@@ -1,5 +1,8 @@
 import HTMLFlipBook from '@gullabs/react-flipbook'
 import './AlbumPage.css'
+import { memories } from '../data/memories'
+import MemoryPage from '../features/gallery/MemoryPage'
+import './AlbumPage.css'
 
 // Propsの型定義
 type AlbumPageProps = {
@@ -120,22 +123,15 @@ function AlbumPage({ onBack }: AlbumPageProps) {
               </div>
             </div>
 
-            {/* 3. 表示テストページ */}
-            <div className="album-leaf">
-              <div className="album-leaf-inner memory-content">
-                <span className="page-number">02</span>
-
-                <span className="section-label">
-                  DISPLAY TEST
-                </span>
-
-                <h2>Test Page</h2>
-
-                <p className="memory-description">
-                  アルバムの表示テストです。
-                </p>
-              </div>
-            </div>
+{/* 3. Memories */}
+{memories.map((memory, index) => (
+  <div className="album-leaf" key={memory.id}>
+    <MemoryPage
+      memory={memory}
+      pageNumber={index + 2}
+    />
+  </div>
+))}
 
             {/* 4. Messages */}
             <div className="album-leaf">
