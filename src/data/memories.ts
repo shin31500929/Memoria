@@ -24,7 +24,8 @@ export const memories: Memory[] = [
   {
     id: "memory-003",
     albumId: "album-001",
-    sortOrder: 3,    title: "Until We Meet Again",
+    sortOrder: 3,
+    title: "Until We Meet Again",
     date: "2027.03",
     description: "それぞれの道へ進んでも、この時間はずっと変わらない。",
     photo: "/images/memories/bed157248fbe93a059684be33723ea5e.jpg",

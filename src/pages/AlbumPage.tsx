@@ -1,8 +1,7 @@
 import HTMLFlipBook from "@gullabs/react-flipbook";
 import "./AlbumPage.css";
 
-import { memories } from "../data/memories";
-import { messages } from "../data/messages";
+import { albums, memories, messages } from "../data";
 
 import MemoryPage from "../features/gallery/MemoryPage";
 import MessagePage from "../features/messages/MessagePage";
@@ -13,15 +12,27 @@ type AlbumPageProps = {
 };
 
 function AlbumPage({ onBack }: AlbumPageProps) {
-  // メッセージを表示順に並べ替える
-  const sortedMessages = [...messages].sort(
-    (a, b) => a.sortOrder - b.sortOrder,
-  );
+  // 表示するアルバムを取得
+  const album = albums[0];
+
+  if (!album) {
+    throw new Error("Album not found.");
+  }
+
+  // アルバムに所属するMemoryを取得して表示順に並べ替える
+  const albumMemories = memories
+    .filter((memory) => memory.albumId === album.id)
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+
+  // アルバムに所属するMessageを取得して表示順に並べ替える
+  const albumMessages = messages
+    .filter((message) => message.albumId === album.id)
+    .sort((a, b) => a.sortOrder - b.sortOrder);
 
   // 各セクションの開始ページ番号
   const firstMemoryPage = 2;
-  const firstMessagePage = firstMemoryPage + memories.length;
-  const specialThanksPage = firstMessagePage + sortedMessages.length;
+  const firstMessagePage = firstMemoryPage + albumMemories.length;
+  const specialThanksPage = firstMessagePage + albumMessages.length;
 
   return (
     <main className="album-page">
@@ -36,10 +47,8 @@ function AlbumPage({ onBack }: AlbumPageProps) {
       <section className="album-main">
         <div className="album-heading">
           <span className="album-eyebrow">A COLLECTION OF MEMORIES</span>
-
-          <h1>Our Memories</h1>
-
-          <p>一緒に過ごした日々を、もう一度。</p>
+          <h1>{album.title}</h1>
+          <p>{album.description}</p>
         </div>
 
         {/* FlipBookを使わない一時的な表示テスト */}
@@ -121,7 +130,7 @@ function AlbumPage({ onBack }: AlbumPageProps) {
             </div>
 
             {/* 3. Memories */}
-            {memories.map((memory, index) => (
+            {albumMemories.map((memory, index) => (
               <div className="album-leaf" key={memory.id}>
                 <MemoryPage
                   memory={memory}
@@ -131,7 +140,7 @@ function AlbumPage({ onBack }: AlbumPageProps) {
             ))}
 
             {/* 4. Messages */}
-            {sortedMessages.map((message, index) => (
+            {albumMessages.map((message, index) => (
               <div className="album-leaf" key={message.id}>
                 <MessagePage
                   message={message}

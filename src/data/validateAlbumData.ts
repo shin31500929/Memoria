@@ -27,17 +27,13 @@ export function validateAlbumData(
 
   memories.forEach((memory) => {
     if (!albumIds.has(memory.albumId)) {
-      errors.push(
-        `Memory references an unknown album: ${memory.id}`,
-      );
+      errors.push(`Memory references an unknown album: ${memory.id}`);
     }
   });
 
   messages.forEach((message) => {
     if (!albumIds.has(message.albumId)) {
-      errors.push(
-        `Message references an unknown album: ${message.id}`,
-      );
+      errors.push(`Message references an unknown album: ${message.id}`);
     }
   });
 
