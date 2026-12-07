@@ -57,25 +57,15 @@ describe("validateAlbumData", () => {
   });
 
   it("Album IDが空の場合、エラーを返す", () => {
-    const errors = validateAlbumData(
-      [createAlbum({ id: "   " })],
-      [],
-      [],
-    );
+    const errors = validateAlbumData([createAlbum({ id: "   " })], [], []);
 
     expect(errors).toContain("Album ID must not be empty.");
   });
 
   it("Albumタイトルが空の場合、エラーを返す", () => {
-    const errors = validateAlbumData(
-      [createAlbum({ title: "   " })],
-      [],
-      [],
-    );
+    const errors = validateAlbumData([createAlbum({ title: "   " })], [], []);
 
-    expect(errors).toContain(
-      "Album title must not be empty: album-001",
-    );
+    expect(errors).toContain("Album title must not be empty: album-001");
   });
 
   it("存在しないAlbum IDを参照するMemoryがある場合、エラーを返す", () => {
@@ -85,9 +75,7 @@ describe("validateAlbumData", () => {
       [],
     );
 
-    expect(errors).toContain(
-      "Memory references an unknown album: memory-001",
-    );
+    expect(errors).toContain("Memory references an unknown album: memory-001");
   });
 
   it("存在しないAlbum IDを参照するMessageがある場合、エラーを返す", () => {
@@ -129,9 +117,7 @@ describe("validateAlbumData", () => {
       }),
     ];
 
-    expect(
-      validateAlbumData(albums, memories, messages),
-    ).toEqual([]);
+    expect(validateAlbumData(albums, memories, messages)).toEqual([]);
   });
 
   it("空の配列の場合、エラーを返さない", () => {

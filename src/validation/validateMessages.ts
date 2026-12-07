@@ -1,4 +1,3 @@
-
 import type { Message } from "../types/message";
 
 export function validateMessages(messages: Message[]): string[] {

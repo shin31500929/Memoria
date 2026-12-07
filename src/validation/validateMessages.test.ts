@@ -42,22 +42,22 @@ describe("validateMessages", () => {
     );
   });
 
-it("異なるアルバムで同じ表示順序を使用できる", () => {
-  const messages = [
-    createMessage({
-      id: "message-001",
-      albumId: "album-001",
-      sortOrder: 1,
-    }),
-    createMessage({
-      id: "message-002",
-      albumId: "album-002",
-      sortOrder: 1,
-    }),
-  ];
+  it("異なるアルバムで同じ表示順序を使用できる", () => {
+    const messages = [
+      createMessage({
+        id: "message-001",
+        albumId: "album-001",
+        sortOrder: 1,
+      }),
+      createMessage({
+        id: "message-002",
+        albumId: "album-002",
+        sortOrder: 1,
+      }),
+    ];
 
-  expect(validateMessages(messages)).toEqual([]);
-});
+    expect(validateMessages(messages)).toEqual([]);
+  });
 
   it("本文が空の場合、エラーを返す", () => {
     const messages = [createMessage({ content: "   " })];
