@@ -6,6 +6,7 @@ import { validateAlbumData } from "./validateAlbumData";
 
 const createAlbum = (overrides: Partial<Album> = {}): Album => ({
   id: "album-001",
+  code: "MEMORIA-001",
   title: "Our Memories",
   description: "一緒に過ごした日々を、もう一度。",
   ...overrides,
