@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Message } from "../../types/message";
+import type { Message } from "../types/message";
 import { validateMessages } from "./validateMessages";
 
 const createMessage = (overrides: Partial<Message> = {}): Message => ({
@@ -41,6 +41,23 @@ describe("validateMessages", () => {
       "2件目: 表示順序が重複しています (1)",
     );
   });
+
+it("異なるアルバムで同じ表示順序を使用できる", () => {
+  const messages = [
+    createMessage({
+      id: "message-001",
+      albumId: "album-001",
+      sortOrder: 1,
+    }),
+    createMessage({
+      id: "message-002",
+      albumId: "album-002",
+      sortOrder: 1,
+    }),
+  ];
+
+  expect(validateMessages(messages)).toEqual([]);
+});
 
   it("本文が空の場合、エラーを返す", () => {
     const messages = [createMessage({ content: "   " })];

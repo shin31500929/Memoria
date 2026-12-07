@@ -1,14 +1,15 @@
-import type { Message } from "../../types/message";
+
+import type { Message } from "../types/message";
 
 export function validateMessages(messages: Message[]): string[] {
-  //エラー格納用の配列
   const errors: string[] = [];
 
-  //重複確認用のSet
+  // IDは全アルバムを通して一意にする
   const ids = new Set<string>();
-  const sortOrders = new Set<number>();
 
-  //メッセージを1件ずつ検証
+  // 表示順序はアルバムごとに管理する
+  const sortOrdersByAlbum = new Map<string, Set<number>>();
+
   messages.forEach((message, index) => {
     const position = index + 1;
 
@@ -16,10 +17,17 @@ export function validateMessages(messages: Message[]): string[] {
     if (!message.id.trim()) {
       errors.push(`${position}件目: IDが空です`);
     } else if (ids.has(message.id)) {
-      //has()はSetの中に指定した値が存在するか確認するメソッド
       errors.push(`${position}件目: IDが重複しています (${message.id})`);
     } else {
       ids.add(message.id);
+    }
+
+    // アルバムごとの表示順序を取得
+    let sortOrders = sortOrdersByAlbum.get(message.albumId);
+
+    if (!sortOrders) {
+      sortOrders = new Set<number>();
+      sortOrdersByAlbum.set(message.albumId, sortOrders);
     }
 
     // 表示順序の検証
