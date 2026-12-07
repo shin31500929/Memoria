@@ -1,4 +1,5 @@
 import type { Message } from "../types/message";
+import { validateMessages } from '../features/messages/validateMessages'
 
 export const messages: Message[] = [
   {
@@ -29,3 +30,11 @@ export const messages: Message[] = [
     signature: "With love, always.",
   },
 ];
+
+const validationErrors = validateMessages(messages)
+
+if (validationErrors.length > 0) {
+  throw new Error(
+    `Message data validation failed:\n${validationErrors.join('\n')}`,
+  )
+}
