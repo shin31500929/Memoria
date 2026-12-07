@@ -106,6 +106,7 @@ describe("validateAlbumData", () => {
       createAlbum(),
       createAlbum({
         id: "album-002",
+        code: "MEMORIA-002",
         title: "Another Memories",
       }),
     ];
@@ -134,4 +135,50 @@ describe("validateAlbumData", () => {
   it("空の配列の場合、エラーを返さない", () => {
     expect(validateAlbumData([], [], [])).toEqual([]);
   });
+
+
+  it("Album codeが空の場合、エラーを返す", () => {
+    const errors = validateAlbumData(
+      [createAlbum({ code: "   " })],
+      [],
+      [],
+    );
+
+    expect(errors).toContain(
+      "Album code must not be empty: album-001",
+    );
+  });
+
+  it("Album codeが重複している場合、エラーを返す", () => {
+    const albums = [
+      createAlbum(),
+      createAlbum({
+        id: "album-002",
+        code: "MEMORIA-001",
+      }),
+    ];
+
+    const errors = validateAlbumData(albums, [], []);
+
+    expect(errors).toContain(
+      "Album code must be unique: MEMORIA-001",
+    );
+  });
+
+  it("大文字・小文字が異なる同じAlbum codeを重複として検出する", () => {
+    const albums = [
+      createAlbum({ code: "MEMORIA-001" }),
+      createAlbum({
+        id: "album-002",
+        code: "memoria-001",
+      }),
+    ];
+
+    const errors = validateAlbumData(albums, [], []);
+
+    expect(errors).toContain(
+      "Album code must be unique: memoria-001",
+    );
+  });
+
 });

@@ -10,6 +10,7 @@ export function validateAlbumData(
   const errors: string[] = [];
 
   const albumIds = new Set(albums.map((album) => album.id));
+  const albumCodes = new Set<string>();
 
   if (albumIds.size !== albums.length) {
     errors.push("Album ID must be unique.");
@@ -18,6 +19,17 @@ export function validateAlbumData(
   albums.forEach((album) => {
     if (!album.id.trim()) {
       errors.push("Album ID must not be empty.");
+    }
+
+    // 参加コードの検証
+    const normalizedCode = album.code.trim().toUpperCase();
+
+    if (!normalizedCode) {
+      errors.push(`Album code must not be empty: ${album.id}`);
+    } else if (albumCodes.has(normalizedCode)) {
+      errors.push(`Album code must be unique: ${album.code}`);
+    } else {
+      albumCodes.add(normalizedCode);
     }
 
     if (!album.title.trim()) {
