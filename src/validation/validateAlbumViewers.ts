@@ -64,7 +64,7 @@ export function validateAlbumViewers(
     }
 
     // 同じAlbumとViewerの組み合わせを検証
-  const pairKey = JSON.stringify([albumViewer.albumId, albumViewer.viewerId]);
+    const pairKey = JSON.stringify([albumViewer.albumId, albumViewer.viewerId]);
 
     if (albumViewerPairs.has(pairKey)) {
       errors.push(

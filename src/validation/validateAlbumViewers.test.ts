@@ -164,8 +164,27 @@ describe("validateAlbumViewers", () => {
     );
 
     expect(errors).toContain(
-      "Viewerが同じAlbumに重複登録されています: album-001:viewer-001",
+      'Viewerが同じAlbumに重複登録されています: ["album-001","viewer-001"]',
     );
+  });
+
+  it("区切り文字を含む異なる組み合わせを重複として扱わない", () => {
+    const albumViewers = [
+      createAlbumViewer({ albumId: "a:b", viewerId: "c" }),
+      createAlbumViewer({
+        id: "album-viewer-002",
+        albumId: "a",
+        viewerId: "b:c",
+      }),
+    ];
+
+    const errors = validateAlbumViewers(
+      albumViewers,
+      [createAlbum({ id: "a:b" }), createAlbum({ id: "a" })],
+      [createViewer({ id: "c" }), createViewer({ id: "b:c" })],
+    );
+
+    expect(errors).toEqual([]);
   });
 
   it("同じViewerが異なるAlbumに参加する場合、エラーを返さない", () => {
