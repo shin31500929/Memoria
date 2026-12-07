@@ -25,9 +25,9 @@ function MemoryPage({ memory, pageNumber }: MemoryPageProps) {
         alt={memory.photoCaption}
       />
 
-      <p>{memory.photoCaption}</p>
+      <p className="photo-caption">{memory.photoCaption}</p>
 
-      <p>{memory.description}</p>
+      <p className="memory-description">{memory.description}</p>
     </div>
   )
 }
