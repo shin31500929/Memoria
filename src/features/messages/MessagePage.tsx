@@ -1,4 +1,3 @@
-
 import type { Message } from '../../types/message'
 
 type MessagePageProps = {
@@ -20,16 +19,20 @@ function MessagePage({ message, pageNumber }: MessagePageProps) {
       <h2>{message.to}</h2>
 
       <div className="letter">
-        <span>DEAR YOU,</span>
+        <span className="letter-recipient">
+          TO {message.to.toUpperCase()},
+        </span>
 
-        <p>{message.content}</p>
+        <p className="letter-content">
+          {message.content}
+        </p>
 
         <p className="letter-sign">
           {message.signature}
         </p>
 
         <span className="message-sender">
-          FROM {message.from}
+          FROM {message.from.toUpperCase()}
         </span>
       </div>
     </div>
