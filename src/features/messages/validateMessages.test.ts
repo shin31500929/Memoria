@@ -5,6 +5,7 @@ import { validateMessages } from './validateMessages'
 
 const createMessage = (overrides: Partial<Message> = {}): Message => ({
   id: 'message-001',
+  albumId: 'album-001',
   sortOrder: 1,
   from: 'A Friend',
   to: 'Dear You',

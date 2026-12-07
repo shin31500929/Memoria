@@ -4,6 +4,7 @@ import { validateMessages } from '../features/messages/validateMessages'
 export const messages: Message[] = [
   {
     id: "message-001",
+    albumId: "album-001",
     sortOrder: 1,
     from: "A Friend",
     to: "Dear You",
@@ -13,6 +14,7 @@ export const messages: Message[] = [
   },
   {
     id: "message-002",
+    albumId: "album-002",
     sortOrder: 2,
     from: "A Staff Member",
     to: "Dear Graduates",
@@ -22,6 +24,7 @@ export const messages: Message[] = [
   },
   {
     id: "message-003",
+    albumId: "album-003",
     sortOrder: 3,
     from: "Everyone",
     to: "To Our Graduates",
