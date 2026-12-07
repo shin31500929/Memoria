@@ -15,7 +15,7 @@ function MessagePage({ message, pageNumber }: MessagePageProps) {
       <h2>{message.to}</h2>
 
       <div className="letter">
-        <span className="letter-recipient">TO {message.to.toUpperCase()},</span>
+        <span className="letter-recipient">{message.to.toUpperCase()},</span>
 
         <p className="letter-content">{message.content}</p>
 
