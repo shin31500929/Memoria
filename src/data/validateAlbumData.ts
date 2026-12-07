@@ -23,6 +23,10 @@ export function validateAlbumData(
     if (!album.title.trim()) {
       errors.push(`Album title must not be empty: ${album.id}`);
     }
+
+    if (!album.description.trim()) {
+      errors.push(`Album description must not be empty: ${album.id}`);
+    }
   });
 
   memories.forEach((memory) => {

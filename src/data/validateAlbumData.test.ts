@@ -68,6 +68,16 @@ describe("validateAlbumData", () => {
     expect(errors).toContain("Album title must not be empty: album-001");
   });
 
+  it("Album説明が空の場合、エラーを返す", () => {
+    const errors = validateAlbumData(
+      [createAlbum({ description: "   " })],
+      [],
+      [],
+    );
+
+    expect(errors).toContain("Album description must not be empty: album-001");
+  });
+
   it("存在しないAlbum IDを参照するMemoryがある場合、エラーを返す", () => {
     const errors = validateAlbumData(
       [createAlbum()],
