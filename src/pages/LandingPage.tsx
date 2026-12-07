@@ -2,7 +2,7 @@ import "../App.css";
 
 //Propsの型定義
 type LandingPageProps = {
-  onOpenAlbum: () => void;
+  onOpenAlbum: (albumId?: string) => void;
 };
 
 //コンポーネントの定義
@@ -35,7 +35,11 @@ function LandingPage({ onOpenAlbum }: LandingPageProps) {
           </p>
 
           {/* ボタンのイベント処理 */}
-          <button type="button" className="open-button" onClick={onOpenAlbum}>
+          <button
+            type="button"
+            className="open-button"
+            onClick={() => onOpenAlbum()}
+          >
             <span>アルバムをひらく</span>
             <span className="arrow">→</span>
           </button>
