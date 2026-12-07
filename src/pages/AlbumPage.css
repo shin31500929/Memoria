@@ -1,4 +1,3 @@
-
 .album-page {
   min-height: 100vh;
   background: #f5f1e8;
@@ -119,12 +118,7 @@
 
 .cover,
 .back-cover {
-  background:
-    linear-gradient(
-      135deg,
-      #766047,
-      #493a2d
-    );
+  background: linear-gradient(135deg, #766047, #493a2d);
   color: #f5ecdb;
   display: flex;
   flex-direction: column;
@@ -267,23 +261,31 @@
 
 .letter {
   border: 1px solid #ded2be;
-  padding: 25px 18px;
+  padding: 20px 18px;
   margin-top: 10px;
   background: rgba(255, 255, 255, 0.2);
+  display: flex;
+  flex-direction: column;
 }
 
 .letter > span {
   font-family: Georgia, serif;
-  font-size: 11px;
+  font-size: 10px;
   color: #a18462;
-  letter-spacing: 2px;
+  letter-spacing: 1.5px;
 }
 
-.letter p {
+.letter .letter-recipient {
+  margin-bottom: 12px;
+}
+
+.letter .letter-content {
   font-size: 11px;
-  line-height: 2.3;
-  margin: 25px 0;
+  line-height: 2;
+  margin: 12px 0 20px;
   color: #706052;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .letter .letter-sign {
@@ -291,6 +293,12 @@
   font-style: italic;
   text-align: right;
   color: #a18462;
+  margin: 12px 0 18px;
+}
+
+.letter .message-sender {
+  align-self: flex-end;
+  text-align: right;
 }
 
 .thanks-content {
