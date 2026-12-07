@@ -1,21 +1,16 @@
-
-import type { Memory } from '../../types/memory'
+import type { Memory } from "../../types/memory";
 
 type MemoryPageProps = {
-  memory: Memory
-  pageNumber: number
-}
+  memory: Memory;
+  pageNumber: number;
+};
 
 function MemoryPage({ memory, pageNumber }: MemoryPageProps) {
   return (
     <div className="album-leaf-inner memory-content">
-      <span className="page-number">
-        {String(pageNumber).padStart(2, '0')}
-      </span>
+      <span className="page-number">{String(pageNumber).padStart(2, "0")}</span>
 
-      <span className="section-label">
-        OUR MEMORIES · {memory.date}
-      </span>
+      <span className="section-label">OUR MEMORIES · {memory.date}</span>
 
       <h2>{memory.title}</h2>
 
@@ -29,7 +24,7 @@ function MemoryPage({ memory, pageNumber }: MemoryPageProps) {
 
       <p className="memory-description">{memory.description}</p>
     </div>
-  )
+  );
 }
 
-export default MemoryPage
+export default MemoryPage;

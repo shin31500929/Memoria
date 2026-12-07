@@ -1,12 +1,13 @@
-import '../App.css'
+import "../App.css";
 
 //Propsの型定義
 type LandingPageProps = {
-  onOpenAlbum: () => void
-}
+  onOpenAlbum: () => void;
+};
 
 //コンポーネントの定義
-function LandingPage({ onOpenAlbum }: LandingPageProps) {//onOpenAlbumプロップスを分割代入
+function LandingPage({ onOpenAlbum }: LandingPageProps) {
+  //onOpenAlbumプロップスを分割代入
   return (
     <main className="landing">
       <header className="header">
@@ -14,16 +15,12 @@ function LandingPage({ onOpenAlbum }: LandingPageProps) {//onOpenAlbumプロッ�
           memoria<span>.</span>
         </a>
 
-        <span className="header-caption">
-          A COLLECTION OF MEMORIES
-        </span>
+        <span className="header-caption">A COLLECTION OF MEMORIES</span>
       </header>
 
       <section className="hero">
         <div className="hero-content">
-          <p className="eyebrow">
-            TO THE DAYS WE SHARED
-          </p>
+          <p className="eyebrow">TO THE DAYS WE SHARED</p>
 
           <h1>
             Every moment,
@@ -38,11 +35,7 @@ function LandingPage({ onOpenAlbum }: LandingPageProps) {//onOpenAlbumプロッ�
           </p>
 
           {/* ボタンのイベント処理 */}
-          <button
-            type="button"
-            className="open-button"
-            onClick={onOpenAlbum}
-          >
+          <button type="button" className="open-button" onClick={onOpenAlbum}>
             <span>アルバムをひらく</span>
             <span className="arrow">→</span>
           </button>
@@ -51,27 +44,19 @@ function LandingPage({ onOpenAlbum }: LandingPageProps) {//onOpenAlbumプロッ�
         <div className="hero-visual">
           <div className="photo-frame">
             <div className="photo-placeholder">
-              <span className="photo-label">
-                OUR MEMORIES
-              </span>
+              <span className="photo-label">OUR MEMORIES</span>
               <span className="photo-symbol">✳</span>
-              <span className="photo-date">
-                2026 — 2027
-              </span>
+              <span className="photo-date">2026 — 2027</span>
             </div>
 
-            <p className="photo-caption">
-              The days we will never forget.
-            </p>
+            <p className="photo-caption">The days we will never forget.</p>
           </div>
 
           <span className="decor decor-one">✳</span>
           <span className="decor decor-two">✦</span>
         </div>
 
-        <span className="vertical-text">
-          A BOOK OF OUR MEMORIES
-        </span>
+        <span className="vertical-text">A BOOK OF OUR MEMORIES</span>
       </section>
 
       <footer className="footer">
@@ -79,7 +64,7 @@ function LandingPage({ onOpenAlbum }: LandingPageProps) {//onOpenAlbumプロッ�
         <span>FOREVER IN OUR HEARTS</span>
       </footer>
     </main>
-  )
+  );
 }
 
-export default LandingPage
+export default LandingPage;

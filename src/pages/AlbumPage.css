@@ -1,4 +1,3 @@
-
 .album-page {
   min-height: 100vh;
   background: #f5f1e8;
@@ -119,12 +118,7 @@
 
 .cover,
 .back-cover {
-  background:
-    linear-gradient(
-      135deg,
-      #766047,
-      #493a2d
-    );
+  background: linear-gradient(135deg, #766047, #493a2d);
   color: #f5ecdb;
   display: flex;
   flex-direction: column;
@@ -264,7 +258,6 @@
   font-size: 29px;
   margin: 25px 0;
 }
-
 
 .letter {
   border: 1px solid #ded2be;

@@ -13,6 +13,16 @@ type AlbumPageProps = {
 };
 
 function AlbumPage({ onBack }: AlbumPageProps) {
+  // メッセージを表示順に並べ替える
+  const sortedMessages = [...messages].sort(
+    (a, b) => a.sortOrder - b.sortOrder,
+  );
+
+  // 各セクションの開始ページ番号
+  const firstMemoryPage = 2;
+  const firstMessagePage = firstMemoryPage + memories.length;
+  const specialThanksPage = firstMessagePage + sortedMessages.length;
+
   return (
     <main className="album-page">
       <header className="album-header">
@@ -111,36 +121,30 @@ function AlbumPage({ onBack }: AlbumPageProps) {
             </div>
 
             {/* 3. Memories */}
-{memories.map((memory, index) => (
-  <div className="album-leaf" key={memory.id}>
-    <MemoryPage
-      memory={memory}
-      pageNumber={index + 2}
-    />
-  </div>
-))}
+            {memories.map((memory, index) => (
+              <div className="album-leaf" key={memory.id}>
+                <MemoryPage
+                  memory={memory}
+                  pageNumber={firstMemoryPage + index}
+                />
+              </div>
+            ))}
 
-
-{/* 4. Messages */}
-{messages.map((message, index) => (
-  <div className="album-leaf" key={message.id}>
-    <MessagePage
-      message={message}
-      pageNumber={memories.length + index + 2}
-    />
-  </div>
-))}
-
+            {/* 4. Messages */}
+            {sortedMessages.map((message, index) => (
+              <div className="album-leaf" key={message.id}>
+                <MessagePage
+                  message={message}
+                  pageNumber={firstMessagePage + index}
+                />
+              </div>
+            ))}
 
             {/* 5. Special Thanks */}
             <div className="album-leaf">
               <div className="album-leaf-inner thanks-content">
                 <span className="page-number">
-                  {/* 自動的にページ番号を調整 */}
-                  {String(memories.length + messages.length + 2).padStart(
-                    2,
-                    "0",
-                  )}
+                  {String(specialThanksPage).padStart(2, "0")}
                 </span>
                 <span className="section-label">SPECIAL THANKS</span>
 
