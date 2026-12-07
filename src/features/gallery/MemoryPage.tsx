@@ -20,6 +20,7 @@ function MemoryPage({ memory, pageNumber }: MemoryPageProps) {
       <h2>{memory.title}</h2>
 
       <img
+        className="memory-photo"
         src={memory.photo}
         alt={memory.photoCaption}
       />
