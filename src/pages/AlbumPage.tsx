@@ -136,7 +136,7 @@ function AlbumPage({ onBack }: AlbumPageProps) {
             <div className="album-leaf">
               <div className="album-leaf-inner thanks-content">
                 <span className="page-number">
-                  //自動的にページ番号を調整
+                  {/* 自動的にページ番号を調整 */}
                   {String(memories.length + messages.length + 2).padStart(
                     2,
                     "0",
