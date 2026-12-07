@@ -14,12 +14,10 @@ function MemoryPage({ memory, pageNumber }: MemoryPageProps) {
       </span>
 
       <span className="section-label">
-        OUR MEMORIES
+        OUR MEMORIES · {memory.date}
       </span>
 
       <h2>{memory.title}</h2>
-
-      <p>{memory.date}</p>
 
       <img
         src={memory.photo}
