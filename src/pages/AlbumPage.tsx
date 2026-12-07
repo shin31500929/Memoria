@@ -1,87 +1,67 @@
-import { useState } from 'react'
-import HTMLFlipBook, {              //ページをめくる機能を持つコンポーネント
-  type BookSnapshot,                //本の現在の状態を表す型
-} from '@gullabs/react-flipbook'
-import './AlbumPage.css'            //アルバム画面のデザイン
+import HTMLFlipBook from "@gullabs/react-flipbook";
+import "./AlbumPage.css";
 
-//Propsの型定義
+import { memories } from "../data/memories";
+import { messages } from "../data/messages";
+
+import MemoryPage from "../features/gallery/MemoryPage";
+import MessagePage from "../features/messages/MessagePage";
+
+// Propsの型定義
 type AlbumPageProps = {
-    onBack: () => void
-}
+  onBack: () => void;
+};
 
-function AlbumPage({onBack}: AlbumPageProps) {
-//useState：アルバムの状態管理
-  const [bookState, setBookState] = useState<{
-    page: number
-    pageCount: number
-  } | null>(null)
-
-//syncBookState：関数の定義
-  const syncBookState = (snapshot: BookSnapshot) => {
-    setBookState({
-      page: snapshot.page,
-      pageCount: snapshot.pageCount,
-    })
-  }
-
+function AlbumPage({ onBack }: AlbumPageProps) {
   return (
     <main className="album-page">
       <header className="album-header">
-<button
-  type="button"
-  className="album-brand"
-  onClick={onBack}
->
-  memoria<span>.</span>
-</button>
+        <button type="button" className="album-brand" onClick={onBack}>
+          memoria<span>.</span>
+        </button>
 
         <p>OUR MEMORY ALBUM</p>
       </header>
 
       <section className="album-main">
         <div className="album-heading">
-          <span className="album-eyebrow">
-            A COLLECTION OF MEMORIES
-          </span>
+          <span className="album-eyebrow">A COLLECTION OF MEMORIES</span>
+
           <h1>Our Memories</h1>
-          <p>
-            一緒に過ごした日々を、もう一度。
-          </p>
+
+          <p>一緒に過ごした日々を、もう一度。</p>
         </div>
 
+        {/* FlipBookを使わない一時的な表示テスト */}
         <div className="book-area">
-<HTMLFlipBook
-  width={320}
-  height={460}
-  sizing="responsive"   //レスポンシブ対応
-  minWidth={280}
-  maxWidth={640}
-  minHeight={400}
-  maxHeight={760}
-  usePortrait={true}        //縦向き表示
-  autoSize={true}           //サイズの自動調整
-  hardCovers={true}
-  flippingTime={1000}       //ページめくりの時間(ミリ秒）
-  drawShadow={true}         //影の描画
-  maxShadowOpacity={0.3}    //影の最大不透明度
-  foldCornerOnHover={true}  //ホバー時にページの角を折る表現
-  allowTouchScroll={false}  //タッチ操作によるスクロールを許可しない設定
-  controls="visible"
-  controlLabels={{
-    previous: '前のページ',
-    next: '次のページ',
-  }}
-  pageBackground="#f8f3e9"
-  onLoaded={syncBookState}
-  onPageChange={syncBookState}
-  className="memory-book"
->
+          <HTMLFlipBook
+            width={320}
+            height={460}
+            sizing="responsive"
+            minWidth={280}
+            maxWidth={640}
+            minHeight={400}
+            maxHeight={760}
+            usePortrait={true}
+            autoSize={true}
+            hardCovers={true}
+            flippingTime={1000}
+            drawShadow={true}
+            maxShadowOpacity={0.3}
+            foldCornerOnHover={true}
+            allowTouchScroll={false}
+            controls="visible"
+            controlLabels={{
+              previous: "前のページ",
+              next: "次のページ",
+            }}
+            pageBackground="#f8f3e9"
+            className="memory-book"
+          >
             {/* 1. 表紙 */}
             <div className="album-leaf">
               <div className="album-leaf-inner cover">
-                <span className="cover-small">
-                  A COLLECTION OF
-                </span>
+                <span className="cover-small">A COLLECTION OF</span>
 
                 <h2>Memoria</h2>
 
@@ -89,9 +69,7 @@ function AlbumPage({onBack}: AlbumPageProps) {
 
                 <p>OUR PRECIOUS DAYS</p>
 
-                <span className="cover-year">
-                  2026 — 2027
-                </span>
+                <span className="cover-year">2026 — 2027</span>
               </div>
             </div>
 
@@ -100,9 +78,7 @@ function AlbumPage({onBack}: AlbumPageProps) {
               <div className="album-leaf-inner introduction">
                 <span className="page-number">01</span>
 
-                <span className="section-label">
-                  INTRODUCTION
-                </span>
+                <span className="section-label">INTRODUCTION</span>
 
                 <h2>
                   To the days
@@ -130,136 +106,43 @@ function AlbumPage({onBack}: AlbumPageProps) {
                   あの日の笑顔を思い出せますように。
                 </p>
 
-                <span className="page-footer">
-                  WITH LOVE, ALWAYS.
-                </span>
+                <span className="page-footer">WITH LOVE, ALWAYS.</span>
               </div>
             </div>
 
-            {/* 3. Memories 01 */}
-            <div className="album-leaf">
-              <div className="album-leaf-inner memory-content">
-                <span className="page-number">02</span>
+            {/* 3. Memories */}
+{memories.map((memory, index) => (
+  <div className="album-leaf" key={memory.id}>
+    <MemoryPage
+      memory={memory}
+      pageNumber={index + 2}
+    />
+  </div>
+))}
 
-                <span className="section-label">
-                  CHAPTER 01
-                </span>
 
-                <h2>Our Beginning</h2>
+{/* 4. Messages */}
+{messages.map((message, index) => (
+  <div className="album-leaf" key={message.id}>
+    <MessagePage
+      message={message}
+      pageNumber={memories.length + index + 2}
+    />
+  </div>
+))}
 
-                <div className="memory-photo photo-one">
-                  <span>PHOTO 01</span>
-                </div>
 
-                <p className="photo-caption">
-                  The beginning of our story.
-                </p>
-
-                <p className="memory-description">
-                  すべてはここから始まった。
-                  <br />
-                  忘れられない最初の一日。
-                </p>
-              </div>
-            </div>
-
-            {/* 4. Memories 02 */}
-            <div className="album-leaf">
-              <div className="album-leaf-inner memory-content">
-                <span className="page-number">03</span>
-
-                <span className="section-label">
-                  CHAPTER 02
-                </span>
-
-                <h2>Special Days</h2>
-
-                <div className="memory-photo photo-two">
-                  <span>PHOTO 02</span>
-                </div>
-
-                <p className="photo-caption">
-                  Moments worth remembering.
-                </p>
-
-                <p className="memory-description">
-                  笑い合った日も、
-                  <br />
-                  一緒に挑戦した日も。
-                </p>
-              </div>
-            </div>
-
-            {/* 5. Memories 03 */}
-            <div className="album-leaf">
-              <div className="album-leaf-inner memory-content">
-                <span className="page-number">04</span>
-
-                <span className="section-label">
-                  CHAPTER 03
-                </span>
-
-                <h2>Until We Meet Again</h2>
-
-                <div className="memory-photo photo-three">
-                  <span>PHOTO 03</span>
-                </div>
-
-                <p className="photo-caption">
-                  The memories stay with us.
-                </p>
-
-                <p className="memory-description">
-                  それぞれの道へ進んでも、
-                  <br />
-                  この時間はずっと変わらない。
-                </p>
-              </div>
-            </div>
-
-            {/* 6. Messages */}
-            <div className="album-leaf">
-              <div className="album-leaf-inner messages-content">
-                <span className="page-number">05</span>
-
-                <span className="section-label">
-                  MESSAGES
-                </span>
-
-                <h2>Words from everyone.</h2>
-
-                <div className="letter">
-                  <span>DEAR YOU,</span>
-
-                  <p>
-                    一緒に過ごした時間は、
-                    <br />
-                    私にとって大切な宝物です。
-                  </p>
-
-                  <p>
-                    たくさんの思い出をありがとう。
-                    <br />
-                    これからも自分らしく、
-                    <br />
-                    素敵な毎日を過ごしてください。
-                  </p>
-
-                  <p className="letter-sign">
-                    With gratitude.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* 7. Special Thanks */}
+            {/* 5. Special Thanks */}
             <div className="album-leaf">
               <div className="album-leaf-inner thanks-content">
-                <span className="page-number">06</span>
-
-                <span className="section-label">
-                  SPECIAL THANKS
+                <span className="page-number">
+                  {/* 自動的にページ番号を調整 */}
+                  {String(memories.length + messages.length + 2).padStart(
+                    2,
+                    "0",
+                  )}
                 </span>
+                <span className="section-label">SPECIAL THANKS</span>
 
                 <div className="thanks-symbol">✳</div>
 
@@ -277,21 +160,22 @@ function AlbumPage({onBack}: AlbumPageProps) {
                   それぞれの場所で輝けますように。
                 </p>
 
-                <span className="thanks-footer">
-                  OUR STORY CONTINUES.
-                </span>
+                <span className="thanks-footer">OUR STORY CONTINUES.</span>
               </div>
             </div>
 
-            {/* 8. 裏表紙 */}
+            {/* 6. 裏表紙 */}
             <div className="album-leaf">
               <div className="album-leaf-inner back-cover">
-                <div className="back-cover-decoration">
-                  ✳
-                </div>
+                <div className="back-cover-decoration">✳</div>
 
                 <p>THE END OF THIS BOOK</p>
-                <h2>Forever<br />in our hearts.</h2>
+
+                <h2>
+                  Forever
+                  <br />
+                  in our hearts.
+                </h2>
 
                 <span>MEMORIA · 2027</span>
               </div>
@@ -299,14 +183,10 @@ function AlbumPage({onBack}: AlbumPageProps) {
           </HTMLFlipBook>
         </div>
 
-        {/* 条件演算子：ページ情報の表示 */}
+        {/* 表示テスト用ステータス */}
         <div className="album-status">
-          <span>
-            {bookState
-              ? `PAGE ${bookState.page + 1} / ${bookState.pageCount}`
-              : 'OPENING THE ALBUM...'}
-          </span>
-          <span>DRAG THE CORNER TO TURN</span>
+          <span>DISPLAY TEST</span>
+          <span>MEMORIA</span>
         </div>
       </section>
 
@@ -315,7 +195,7 @@ function AlbumPage({onBack}: AlbumPageProps) {
         <span>MEMORIA © 2027</span>
       </footer>
     </main>
-  )
+  );
 }
 
-export default AlbumPage
+export default AlbumPage;
