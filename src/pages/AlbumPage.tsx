@@ -8,12 +8,13 @@ import MessagePage from "../features/messages/MessagePage";
 
 // Propsの型定義
 type AlbumPageProps = {
+  albumId: string;
   onBack: () => void;
 };
 
-function AlbumPage({ onBack }: AlbumPageProps) {
+function AlbumPage({ albumId, onBack }: AlbumPageProps) {
   // 表示するアルバムを取得
-  const album = albums[0];
+  const album = albums.find((item) => item.id === albumId);
 
   if (!album) {
     throw new Error("Album not found.");

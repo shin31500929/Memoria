@@ -12,6 +12,10 @@ export function validateMessages(messages: Message[]): string[] {
   messages.forEach((message, index) => {
     const position = index + 1;
 
+    if (!message.albumId.trim()) {
+      errors.push(`${position}件目: アルバムIDが空です`);
+    }
+
     // IDの検証
     if (!message.id.trim()) {
       errors.push(`${position}件目: IDが空です`);

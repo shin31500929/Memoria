@@ -8,7 +8,7 @@ export const messages: Message[] = [
     from: "A Friend",
     to: "Dear You",
     content:
-      "一緒に過ごした時間は、私にとって大切な宝物です。たくさん の思い出をありがとう。これからも自分らしく、素敵な毎日を過ごしてください。",
+      "一緒に過ごした時間は、私にとって大切な宝物です。たくさんの思い出をありがとう。これからも自分らしく、素敵な毎日を過ごしてください。",
     signature: "With gratitude.",
   },
   {
@@ -18,7 +18,7 @@ export const messages: Message[] = [
     from: "A Staff Member",
     to: "Dear Graduates",
     content:
-      "皆さんと一緒に活動できたことを嬉しく思います。これから始 まる新しい日々が、素晴らしいものになりますように。",
+      "皆さんと一緒に活動できたことを嬉しく思います。これから始まる新しい日々が、素晴らしいものになりますように。",
     signature: "With best wishes.",
   },
   {
@@ -28,7 +28,7 @@ export const messages: Message[] = [
     from: "Everyone",
     to: "To Our Graduates",
     content:
-      "出会ってくれてありがとう。一緒に歩んでくれてありがとう。 これからも皆さんらしく、それぞれの場所で輝いてください。",
+      "出会ってくれてありがとう。一緒に歩んでくれてありがとう。これからも皆さんらしく、それぞれの場所で輝いてください。",
     signature: "With love, always.",
   },
 ];

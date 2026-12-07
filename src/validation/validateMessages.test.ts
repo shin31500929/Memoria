@@ -81,6 +81,12 @@ describe("validateMessages", () => {
     expect(errors).toContain("1件目: 署名が空です");
   });
 
+  it("アルバムIDが空の場合、エラーを返す", () => {
+    const messages = [createMessage({ albumId: "   " })];
+
+    expect(validateMessages(messages)).toContain("1件目: アルバムIDが空です");
+  });
+
   it("0以下の表示順序を検出する", () => {
     const messages = [createMessage({ sortOrder: 0 })];
 
