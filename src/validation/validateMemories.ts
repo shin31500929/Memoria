@@ -1,4 +1,3 @@
-
 import type { Memory } from "../types/memory";
 
 export function validateMemories(memories: Memory[]): string[] {

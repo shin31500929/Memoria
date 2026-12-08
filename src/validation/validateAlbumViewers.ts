@@ -1,4 +1,3 @@
-
 import type { Album } from "../types/album";
 import type { AlbumViewer } from "../types/albumViewer";
 import type { Viewer } from "../types/viewer";
@@ -23,28 +22,20 @@ export function validateAlbumViewers(
     }
 
     if (!albumViewer.albumId.trim()) {
-      errors.push(
-        `AlbumViewer ${albumViewer.id}: albumIdが空です。`,
-      );
+      errors.push(`AlbumViewer ${albumViewer.id}: albumIdが空です。`);
     }
 
     if (!albumViewer.viewerId.trim()) {
-      errors.push(
-        `AlbumViewer ${albumViewer.id}: viewerIdが空です。`,
-      );
+      errors.push(`AlbumViewer ${albumViewer.id}: viewerIdが空です。`);
     }
 
     if (!albumViewer.joinedAt.trim()) {
-      errors.push(
-        `AlbumViewer ${albumViewer.id}: joinedAtが空です。`,
-      );
+      errors.push(`AlbumViewer ${albumViewer.id}: joinedAtが空です。`);
     }
 
     // IDの一意性を検証
     if (albumViewerIds.has(albumViewer.id)) {
-      errors.push(
-        `AlbumViewerのIDが重複しています: ${albumViewer.id}`,
-      );
+      errors.push(`AlbumViewerのIDが重複しています: ${albumViewer.id}`);
     }
 
     albumViewerIds.add(albumViewer.id);
@@ -67,9 +58,7 @@ export function validateAlbumViewers(
     const pairKey = JSON.stringify([albumViewer.albumId, albumViewer.viewerId]);
 
     if (albumViewerPairs.has(pairKey)) {
-      errors.push(
-        `Viewerが同じAlbumに重複登録されています: ${pairKey}`,
-      );
+      errors.push(`Viewerが同じAlbumに重複登録されています: ${pairKey}`);
     }
 
     albumViewerPairs.add(pairKey);

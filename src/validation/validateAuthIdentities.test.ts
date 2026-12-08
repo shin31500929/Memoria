@@ -1,4 +1,3 @@
-
 import { describe, expect, it } from "vitest";
 import type { AuthIdentity } from "../types/authIdentity";
 import type { Viewer } from "../types/viewer";
@@ -33,9 +32,7 @@ describe("validateAuthIdentities", () => {
   it("正常なデータの場合、エラーを返さない", () => {
     const authIdentities = [createAuthIdentity()];
 
-    expect(
-      validateAuthIdentities(authIdentities, viewers),
-    ).toEqual([]);
+    expect(validateAuthIdentities(authIdentities, viewers)).toEqual([]);
   });
 
   it("AuthIdentityのIDが重複している場合、エラーを返す", () => {
@@ -47,10 +44,10 @@ describe("validateAuthIdentities", () => {
       }),
     ];
 
-    const errors = validateAuthIdentities(
-      authIdentities,
-      [...viewers, createViewer({ id: "viewer-002" })],
-    );
+    const errors = validateAuthIdentities(authIdentities, [
+      ...viewers,
+      createViewer({ id: "viewer-002" }),
+    ]);
 
     expect(errors).toContain(
       "AuthIdentityのIDが重複しています: auth-identity-001",
@@ -58,27 +55,17 @@ describe("validateAuthIdentities", () => {
   });
 
   it("IDが空の場合、エラーを返す", () => {
-    const authIdentities = [
-      createAuthIdentity({ id: " " }),
-    ];
+    const authIdentities = [createAuthIdentity({ id: " " })];
 
-    const errors = validateAuthIdentities(
-      authIdentities,
-      viewers,
-    );
+    const errors = validateAuthIdentities(authIdentities, viewers);
 
     expect(errors).toContain("AuthIdentityのIDが空です。");
   });
 
   it("viewerIdが空の場合、エラーを返す", () => {
-    const authIdentities = [
-      createAuthIdentity({ viewerId: " " }),
-    ];
+    const authIdentities = [createAuthIdentity({ viewerId: " " })];
 
-    const errors = validateAuthIdentities(
-      authIdentities,
-      viewers,
-    );
+    const errors = validateAuthIdentities(authIdentities, viewers);
 
     expect(errors).toContain(
       "AuthIdentity auth-identity-001: viewerIdが空です。",
@@ -92,10 +79,7 @@ describe("validateAuthIdentities", () => {
       }),
     ];
 
-    const errors = validateAuthIdentities(
-      authIdentities,
-      viewers,
-    );
+    const errors = validateAuthIdentities(authIdentities, viewers);
 
     expect(errors).toContain(
       "AuthIdentity auth-identity-001: providerが空です。",
@@ -109,10 +93,7 @@ describe("validateAuthIdentities", () => {
       }),
     ];
 
-    const errors = validateAuthIdentities(
-      authIdentities,
-      viewers,
-    );
+    const errors = validateAuthIdentities(authIdentities, viewers);
 
     expect(errors).toContain(
       "AuthIdentity auth-identity-001: 無効なproviderです: facebook",
@@ -120,14 +101,9 @@ describe("validateAuthIdentities", () => {
   });
 
   it("providerUserIdが空の場合、エラーを返す", () => {
-    const authIdentities = [
-      createAuthIdentity({ providerUserId: " " }),
-    ];
+    const authIdentities = [createAuthIdentity({ providerUserId: " " })];
 
-    const errors = validateAuthIdentities(
-      authIdentities,
-      viewers,
-    );
+    const errors = validateAuthIdentities(authIdentities, viewers);
 
     expect(errors).toContain(
       "AuthIdentity auth-identity-001: providerUserIdが空です。",
@@ -135,14 +111,9 @@ describe("validateAuthIdentities", () => {
   });
 
   it("createdAtが空の場合、エラーを返す", () => {
-    const authIdentities = [
-      createAuthIdentity({ createdAt: " " }),
-    ];
+    const authIdentities = [createAuthIdentity({ createdAt: " " })];
 
-    const errors = validateAuthIdentities(
-      authIdentities,
-      viewers,
-    );
+    const errors = validateAuthIdentities(authIdentities, viewers);
 
     expect(errors).toContain(
       "AuthIdentity auth-identity-001: createdAtが空です。",
@@ -150,14 +121,9 @@ describe("validateAuthIdentities", () => {
   });
 
   it("updatedAtが空の場合、エラーを返す", () => {
-    const authIdentities = [
-      createAuthIdentity({ updatedAt: " " }),
-    ];
+    const authIdentities = [createAuthIdentity({ updatedAt: " " })];
 
-    const errors = validateAuthIdentities(
-      authIdentities,
-      viewers,
-    );
+    const errors = validateAuthIdentities(authIdentities, viewers);
 
     expect(errors).toContain(
       "AuthIdentity auth-identity-001: updatedAtが空です。",
@@ -165,14 +131,9 @@ describe("validateAuthIdentities", () => {
   });
 
   it("存在しないViewerが指定された場合、エラーを返す", () => {
-    const authIdentities = [
-      createAuthIdentity({ viewerId: "viewer-999" }),
-    ];
+    const authIdentities = [createAuthIdentity({ viewerId: "viewer-999" })];
 
-    const errors = validateAuthIdentities(
-      authIdentities,
-      viewers,
-    );
+    const errors = validateAuthIdentities(authIdentities, viewers);
 
     expect(errors).toContain(
       "AuthIdentity auth-identity-001: 存在しないViewerです: viewer-999",
@@ -188,10 +149,10 @@ describe("validateAuthIdentities", () => {
       }),
     ];
 
-    const errors = validateAuthIdentities(
-      authIdentities,
-      [...viewers, createViewer({ id: "viewer-002" })],
-    );
+    const errors = validateAuthIdentities(authIdentities, [
+      ...viewers,
+      createViewer({ id: "viewer-002" }),
+    ]);
 
     expect(errors).toContain(
       '同じ認証アカウントが重複登録されています: ["google","google-user-001"]',
@@ -207,10 +168,7 @@ describe("validateAuthIdentities", () => {
       }),
     ];
 
-    const errors = validateAuthIdentities(
-      authIdentities,
-      viewers,
-    );
+    const errors = validateAuthIdentities(authIdentities, viewers);
 
     expect(errors).toContain(
       'Viewerに同じProviderが重複登録されています: ["viewer-001","google"]',
@@ -227,9 +185,7 @@ describe("validateAuthIdentities", () => {
       }),
     ];
 
-    expect(
-      validateAuthIdentities(authIdentities, viewers),
-    ).toEqual([]);
+    expect(validateAuthIdentities(authIdentities, viewers)).toEqual([]);
   });
 
   it("異なるViewerに同じProviderを登録する場合、エラーを返さない", () => {
@@ -243,10 +199,10 @@ describe("validateAuthIdentities", () => {
     ];
 
     expect(
-      validateAuthIdentities(
-        authIdentities,
-        [...viewers, createViewer({ id: "viewer-002" })],
-      ),
+      validateAuthIdentities(authIdentities, [
+        ...viewers,
+        createViewer({ id: "viewer-002" }),
+      ]),
     ).toEqual([]);
   });
 });
