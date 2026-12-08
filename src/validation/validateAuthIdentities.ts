@@ -20,46 +20,32 @@ export function validateAuthIdentities(
     }
 
     if (!authIdentity.viewerId.trim()) {
-      errors.push(
-        `AuthIdentity ${authIdentity.id}: viewerIdが空です。`,
-      );
+      errors.push(`AuthIdentity ${authIdentity.id}: viewerIdが空です。`);
     }
 
     if (!authIdentity.provider.trim()) {
-      errors.push(
-        `AuthIdentity ${authIdentity.id}: providerが空です。`,
-      );
-    } else if (
-      !["google", "apple"].includes(authIdentity.provider)
-    ) {
+      errors.push(`AuthIdentity ${authIdentity.id}: providerが空です。`);
+    } else if (!["google", "apple"].includes(authIdentity.provider)) {
       errors.push(
         `AuthIdentity ${authIdentity.id}: 無効なproviderです: ${authIdentity.provider}`,
       );
     }
 
     if (!authIdentity.providerUserId.trim()) {
-      errors.push(
-        `AuthIdentity ${authIdentity.id}: providerUserIdが空です。`,
-      );
+      errors.push(`AuthIdentity ${authIdentity.id}: providerUserIdが空です。`);
     }
 
     if (!authIdentity.createdAt.trim()) {
-      errors.push(
-        `AuthIdentity ${authIdentity.id}: createdAtが空です。`,
-      );
+      errors.push(`AuthIdentity ${authIdentity.id}: createdAtが空です。`);
     }
 
     if (!authIdentity.updatedAt.trim()) {
-      errors.push(
-        `AuthIdentity ${authIdentity.id}: updatedAtが空です。`,
-      );
+      errors.push(`AuthIdentity ${authIdentity.id}: updatedAtが空です。`);
     }
 
     // IDの一意性を検証
     if (authIdentityIds.has(authIdentity.id)) {
-      errors.push(
-        `AuthIdentityのIDが重複しています: ${authIdentity.id}`,
-      );
+      errors.push(`AuthIdentityのIDが重複しています: ${authIdentity.id}`);
     }
 
     authIdentityIds.add(authIdentity.id);

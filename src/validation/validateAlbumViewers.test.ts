@@ -1,4 +1,3 @@
-
 import { describe, expect, it } from "vitest";
 import type { Album } from "../types/album";
 import type { AlbumViewer } from "../types/albumViewer";
@@ -24,9 +23,7 @@ function createViewer(overrides: Partial<Viewer> = {}): Viewer {
   };
 }
 
-function createAlbumViewer(
-  overrides: Partial<AlbumViewer> = {},
-): AlbumViewer {
+function createAlbumViewer(overrides: Partial<AlbumViewer> = {}): AlbumViewer {
   return {
     id: "album-viewer-001",
     albumId: "album-001",
@@ -43,9 +40,7 @@ describe("validateAlbumViewers", () => {
   it("正常なデータの場合、エラーを返さない", () => {
     const albumViewers = [createAlbumViewer()];
 
-    expect(
-      validateAlbumViewers(albumViewers, albums, viewers),
-    ).toEqual([]);
+    expect(validateAlbumViewers(albumViewers, albums, viewers)).toEqual([]);
   });
 
   it("AlbumViewerのIDが重複している場合、エラーを返す", () => {
@@ -68,11 +63,7 @@ describe("validateAlbumViewers", () => {
   it("IDが空の場合、エラーを返す", () => {
     const albumViewers = [createAlbumViewer({ id: " " })];
 
-    const errors = validateAlbumViewers(
-      albumViewers,
-      albums,
-      viewers,
-    );
+    const errors = validateAlbumViewers(albumViewers, albums, viewers);
 
     expect(errors).toContain("AlbumViewerのIDが空です。");
   });
@@ -80,25 +71,15 @@ describe("validateAlbumViewers", () => {
   it("albumIdが空の場合、エラーを返す", () => {
     const albumViewers = [createAlbumViewer({ albumId: " " })];
 
-    const errors = validateAlbumViewers(
-      albumViewers,
-      albums,
-      viewers,
-    );
+    const errors = validateAlbumViewers(albumViewers, albums, viewers);
 
-    expect(errors).toContain(
-      "AlbumViewer album-viewer-001: albumIdが空です。",
-    );
+    expect(errors).toContain("AlbumViewer album-viewer-001: albumIdが空です。");
   });
 
   it("viewerIdが空の場合、エラーを返す", () => {
     const albumViewers = [createAlbumViewer({ viewerId: " " })];
 
-    const errors = validateAlbumViewers(
-      albumViewers,
-      albums,
-      viewers,
-    );
+    const errors = validateAlbumViewers(albumViewers, albums, viewers);
 
     expect(errors).toContain(
       "AlbumViewer album-viewer-001: viewerIdが空です。",
@@ -108,11 +89,7 @@ describe("validateAlbumViewers", () => {
   it("joinedAtが空の場合、エラーを返す", () => {
     const albumViewers = [createAlbumViewer({ joinedAt: " " })];
 
-    const errors = validateAlbumViewers(
-      albumViewers,
-      albums,
-      viewers,
-    );
+    const errors = validateAlbumViewers(albumViewers, albums, viewers);
 
     expect(errors).toContain(
       "AlbumViewer album-viewer-001: joinedAtが空です。",
@@ -120,15 +97,9 @@ describe("validateAlbumViewers", () => {
   });
 
   it("存在しないAlbumが指定された場合、エラーを返す", () => {
-    const albumViewers = [
-      createAlbumViewer({ albumId: "album-999" }),
-    ];
+    const albumViewers = [createAlbumViewer({ albumId: "album-999" })];
 
-    const errors = validateAlbumViewers(
-      albumViewers,
-      albums,
-      viewers,
-    );
+    const errors = validateAlbumViewers(albumViewers, albums, viewers);
 
     expect(errors).toContain(
       "AlbumViewer album-viewer-001: 存在しないAlbumです: album-999",
@@ -136,15 +107,9 @@ describe("validateAlbumViewers", () => {
   });
 
   it("存在しないViewerが指定された場合、エラーを返す", () => {
-    const albumViewers = [
-      createAlbumViewer({ viewerId: "viewer-999" }),
-    ];
+    const albumViewers = [createAlbumViewer({ viewerId: "viewer-999" })];
 
-    const errors = validateAlbumViewers(
-      albumViewers,
-      albums,
-      viewers,
-    );
+    const errors = validateAlbumViewers(albumViewers, albums, viewers);
 
     expect(errors).toContain(
       "AlbumViewer album-viewer-001: 存在しないViewerです: viewer-999",
@@ -157,11 +122,7 @@ describe("validateAlbumViewers", () => {
       createAlbumViewer({ id: "album-viewer-002" }),
     ];
 
-    const errors = validateAlbumViewers(
-      albumViewers,
-      albums,
-      viewers,
-    );
+    const errors = validateAlbumViewers(albumViewers, albums, viewers);
 
     expect(errors).toContain(
       'Viewerが同じAlbumに重複登録されています: ["album-001","viewer-001"]',

@@ -25,11 +25,4 @@ if (validationErrors.length > 0) {
   );
 }
 
-export {
-  albums,
-  memories,
-  messages,
-  viewers,
-  albumViewers,
-  authIdentities,
-};
+export { albums, memories, messages, viewers, albumViewers, authIdentities };
