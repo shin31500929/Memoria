@@ -46,6 +46,16 @@ func (c Config) Validate() error {
 	return nil
 }
 
+func connectionURL(cfg Config) *url.URL {
+	return &url.URL{
+		Scheme:   "postgres",
+		Host:     net.JoinHostPort(cfg.Host, cfg.Port),
+		User:     url.UserPassword(cfg.User, cfg.Password),
+		Path:     "/" + cfg.Database,
+		RawQuery: "sslmode=verify-full",
+	}
+}
+
 // NewPool はPostgreSQLのコネクションプールを生成する。
 func NewPool(ctx context.Context, cfg Config) (*pgxpool.Pool, error) {
 	if err := cfg.Validate(); err != nil {
@@ -53,14 +63,7 @@ func NewPool(ctx context.Context, cfg Config) (*pgxpool.Pool, error) {
 	}
 
 	// 接続文字列を安全に構築する。
-	connURL := url.URL{
-		Scheme: "postgres",
-		Host:   net.JoinHostPort(cfg.Host, cfg.Port),
-		User:   url.UserPassword(cfg.User, cfg.Password),
-		Path:   "/" + cfg.Database,
-	}
-
-	poolConfig, err := pgxpool.ParseConfig(connURL.String())
+	poolConfig, err := pgxpool.ParseConfig(connectionURL(cfg).String())
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse database config: %w", err)
 	}

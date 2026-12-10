@@ -1,6 +1,33 @@
 package database
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+func TestConnectionURLRequiresVerifiedTLS(t *testing.T) {
+	cfg := Config{
+		Host:     "localhost",
+		Port:     "5433",
+		User:     "memoria",
+		Password: "password",
+		Database: "memoria",
+	}
+
+	connURL := connectionURL(cfg)
+	if mode := connURL.Query().Get("sslmode"); mode != "verify-full" {
+		t.Fatalf("sslmode = %q, want verify-full", mode)
+	}
+
+	poolConfig, err := pgxpool.ParseConfig(connURL.String())
+	if err != nil {
+		t.Fatalf("ParseConfig() error = %v", err)
+	}
+	if poolConfig.ConnConfig.TLSConfig == nil {
+		t.Fatal("TLSConfig is nil")
+	}
+}
 
 func TestConfigValidate(t *testing.T) {
 	tests := []struct {
