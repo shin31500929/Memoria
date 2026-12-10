@@ -96,6 +96,34 @@ func TestConfigValidate(t *testing.T) {
 	}
 }
 
+func TestConfigValidatePort(t *testing.T) {
+	cfg := Config{
+		Host:     "localhost",
+		User:     "memoria",
+		Database: "memoria",
+		MaxConns: 10,
+		MinConns: 2,
+	}
+
+	for _, port := range []string{"1", "65535"} {
+		t.Run("valid_"+port, func(t *testing.T) {
+			cfg.Port = port
+			if err := cfg.Validate(); err != nil {
+				t.Fatalf("Validate() error = %v", err)
+			}
+		})
+	}
+
+	for _, port := range []string{"abc", "-1", "0", "65536"} {
+		t.Run("invalid_"+port, func(t *testing.T) {
+			cfg.Port = port
+			if err := cfg.Validate(); err == nil {
+				t.Fatalf("Validate() error = nil, want invalid port error")
+			}
+		})
+	}
+}
+
 func TestLoadConfigFromEnv(t *testing.T) {
 	t.Setenv("POSTGRES_HOST", "localhost")
 	t.Setenv("POSTGRES_PORT", "5433")
@@ -120,5 +148,17 @@ func TestLoadConfigFromEnv(t *testing.T) {
 
 	if cfg.MinConns != 2 {
 		t.Errorf("MinConns = %v, want 2", cfg.MinConns)
+	}
+}
+
+func TestLoadConfigFromEnvRejectsInvalidPort(t *testing.T) {
+	t.Setenv("POSTGRES_HOST", "localhost")
+	t.Setenv("POSTGRES_PORT", "65536")
+	t.Setenv("POSTGRES_USER", "memoria")
+	t.Setenv("POSTGRES_PASSWORD", "password")
+	t.Setenv("POSTGRES_DB", "memoria")
+
+	if _, err := LoadConfigFromEnv(); err == nil {
+		t.Fatal("LoadConfigFromEnv() error = nil, want invalid port error")
 	}
 }

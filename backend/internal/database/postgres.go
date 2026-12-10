@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -29,6 +30,10 @@ func (c Config) Validate() error {
 	}
 	if c.Port == "" {
 		return fmt.Errorf("database port is required")
+	}
+	port, err := strconv.Atoi(c.Port)
+	if err != nil || port < 1 || port > 65535 {
+		return fmt.Errorf("database port must be a numeric value between 1 and 65535")
 	}
 	if c.User == "" {
 		return fmt.Errorf("database user is required")
