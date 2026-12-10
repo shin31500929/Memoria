@@ -10,6 +10,7 @@ Memoriaのデータベース設計を定義する。
 - Primary Key: UUID
 - Timestamp: TIMESTAMPTZ
 - Database access: Go / pgx
+- Photo storage: Cloudflare R2
 
 ### 1.2 Design Principles
 
@@ -19,11 +20,20 @@ Memoriaのデータベース設計を定義する。
 - アルバムへの所属関係とコンテンツを分離する。
 - 招待コードや認証トークンを平文で保存しない。
 - 将来的なEditor権限の追加を考慮する。
-- 写真データはオブジェクトストレージに保存し、DBにはオブジェクトキーを保存する。
+- 写真データはR2に保存し、DBにはオブジェクトキーを保存する。
+- R2など外部サービスとの整合性はOutboxパターンで管理する。
+
+### 1.3 Common Conventions
+
+- UUIDは`gen_random_uuid()`で生成する。
+- `created_at`は`CURRENT_TIMESTAMP`をデフォルト値とする。
+- `updated_at`はアプリケーション側で更新する。
+- 外部キーの削除動作は各テーブルの定義に従う。
+- 文字列の長さや数値の範囲など、可能な制約はDBで保証する。
 
 ## 2. Tables
 
-MVPでは以下の10テーブルを基本構成とする。
+MVPでは以下の11テーブルを使用する。
 
 | Table | Description |
 |---|---|
@@ -37,6 +47,7 @@ MVPでは以下の10テーブルを基本構成とする。
 | refresh_tokens | Refresh Token管理 |
 | registration_sessions | 初回登録用セッション |
 | oauth_transactions | OAuth一時情報 |
+| r2_deletion_jobs | R2オブジェクト削除ジョブ |
 
 ## 3. Table Definitions
 
@@ -46,20 +57,27 @@ MVPでは以下の10テーブルを基本構成とする。
 
 | Column | Type | Constraint | Description |
 |---|---|---|---|
-| id | UUID | PK | ユーザーID |
+| id | UUID | PK, DEFAULT gen_random_uuid() | ユーザーID |
 | username | VARCHAR(30) | NOT NULL | ユーザー名 |
-| system_role | VARCHAR(20) | NOT NULL | host / viewer |
-| created_at | TIMESTAMPTZ | NOT NULL | 作成日時 |
-| updated_at | TIMESTAMPTZ | NOT NULL | 更新日時 |
+| system_role | VARCHAR(20) | NOT NULL, DEFAULT 'viewer' | host / viewer |
+| created_at | TIMESTAMPTZ | NOT NULL, DEFAULT CURRENT_TIMESTAMP | 作成日時 |
+| updated_at | TIMESTAMPTZ | NOT NULL, DEFAULT CURRENT_TIMESTAMP | 更新日時 |
 
 制約:
+
 - usernameは全ユーザー間で一意とする。
 - usernameは大文字・小文字を区別せず一意とする。
+- usernameは空文字・空白のみを許可しない。
 - usernameの最大文字数は30文字とする。
-- 新規登録時にusernameを設定する。
-- system_roleはhostまたはviewerのみ許可する。
-- 新規登録時のデフォルトロールはviewerとする。
+- usernameの前後に空白を含めない。
+- system_roleは`host`または`viewer`のみ許可する。
+- 新規登録時のデフォルトロールは`viewer`とする。
 - Host権限はサーバー側でのみ管理する。
+
+実装上の制約:
+
+- usernameの大文字・小文字を区別しない一意性は`UNIQUE INDEX ON lower(username)`で保証する。
+- usernameの形式はBackendでも検証する。
 
 ### 3.2 auth_identities
 
@@ -67,17 +85,21 @@ MVPでは以下の10テーブルを基本構成とする。
 
 | Column | Type | Constraint | Description |
 |---|---|---|---|
-| id | UUID | PK | 認証情報ID |
+| id | UUID | PK, DEFAULT gen_random_uuid() | 認証情報ID |
 | viewer_id | UUID | FK, NOT NULL | Viewer ID |
 | provider | VARCHAR(20) | NOT NULL | 認証プロバイダー |
 | provider_user_id | VARCHAR(255) | NOT NULL | プロバイダー側のユーザーID |
-| created_at | TIMESTAMPTZ | NOT NULL | 作成日時 |
-| updated_at | TIMESTAMPTZ | NOT NULL | 更新日時 |
+| created_at | TIMESTAMPTZ | NOT NULL, DEFAULT CURRENT_TIMESTAMP | 作成日時 |
+| updated_at | TIMESTAMPTZ | NOT NULL, DEFAULT CURRENT_TIMESTAMP | 更新日時 |
 
 制約:
+
 - UNIQUE(provider, provider_user_id)
 - UNIQUE(viewer_id, provider)
-- providerはMVPではgoogleのみを利用する。将来的なapple対応を考慮する。
+- providerはMVPでは`google`のみを許可する。
+- 将来的なAppleなどのProvider追加を考慮する。
+- viewer_idは`viewers.id`を参照する。
+- Viewer削除時はCASCADE削除する。
 
 ### 3.3 albums
 
@@ -85,14 +107,18 @@ MVPでは以下の10テーブルを基本構成とする。
 
 | Column | Type | Constraint | Description |
 |---|---|---|---|
-| id | UUID | PK | アルバムID |
+| id | UUID | PK, DEFAULT gen_random_uuid() | アルバムID |
 | code | VARCHAR(50) | UNIQUE, NOT NULL | アルバム識別コード |
 | title | VARCHAR(255) | NOT NULL | アルバム名 |
 | description | TEXT | NOT NULL | アルバム説明 |
-| created_at | TIMESTAMPTZ | NOT NULL | 作成日時 |
-| updated_at | TIMESTAMPTZ | NOT NULL | 更新日時 |
+| created_at | TIMESTAMPTZ | NOT NULL, DEFAULT CURRENT_TIMESTAMP | 作成日時 |
+| updated_at | TIMESTAMPTZ | NOT NULL, DEFAULT CURRENT_TIMESTAMP | 更新日時 |
 
-`code`はアルバム識別用のコードであり、参加用招待コードとは別に管理する。
+方針:
+
+- `code`はアルバム識別用のコードとする。
+- 参加用招待コードとは別に管理する。
+- Album削除時は関連する所属・招待・Memory・MessageをCASCADE削除する。
 
 ### 3.4 album_viewers
 
@@ -100,13 +126,17 @@ ViewerとAlbumの所属関係を管理する。
 
 | Column | Type | Constraint | Description |
 |---|---|---|---|
-| id | UUID | PK | 所属ID |
+| id | UUID | PK, DEFAULT gen_random_uuid() | 所属ID |
 | album_id | UUID | FK, NOT NULL | アルバムID |
 | viewer_id | UUID | FK, NOT NULL | ユーザーID |
-| joined_at | TIMESTAMPTZ | NOT NULL | 参加日時 |
+| joined_at | TIMESTAMPTZ | NOT NULL, DEFAULT CURRENT_TIMESTAMP | 参加日時 |
 
 制約:
+
 - UNIQUE(album_id, viewer_id)
+- album_idは`albums.id`を参照する。
+- viewer_idは`viewers.id`を参照する。
+- AlbumまたはViewer削除時はCASCADE削除する。
 
 ### 3.5 album_invitations
 
@@ -114,18 +144,21 @@ ViewerとAlbumの所属関係を管理する。
 
 | Column | Type | Constraint | Description |
 |---|---|---|---|
-| id | UUID | PK | 招待ID |
+| id | UUID | PK, DEFAULT gen_random_uuid() | 招待ID |
 | album_id | UUID | FK, NOT NULL | 対象アルバムID |
 | code_hash | VARCHAR(255) | UNIQUE, NOT NULL | 招待コードのハッシュ |
 | expires_at | TIMESTAMPTZ | NOT NULL | 有効期限 |
 | revoked_at | TIMESTAMPTZ | NULL | 無効化日時 |
-| created_at | TIMESTAMPTZ | NOT NULL | 作成日時 |
+| created_at | TIMESTAMPTZ | NOT NULL, DEFAULT CURRENT_TIMESTAMP | 作成日時 |
 
 制約・方針:
+
 - 招待コードは平文で保存しない。
 - 有効期限を過ぎた招待コードは利用できない。
 - revoked_atが設定された招待コードは利用できない。
 - 登録完了時にも招待コードを再検証する。
+- Album削除時はCASCADE削除する。
+- 招待コードの検証・参加処理はトランザクション内で行う。
 
 ### 3.6 memories
 
@@ -133,7 +166,7 @@ ViewerとAlbumの所属関係を管理する。
 
 | Column | Type | Constraint | Description |
 |---|---|---|---|
-| id | UUID | PK | Memory ID |
+| id | UUID | PK, DEFAULT gen_random_uuid() | Memory ID |
 | album_id | UUID | FK, NOT NULL | 所属アルバムID |
 | sort_order | INTEGER | NOT NULL | 表示順 |
 | title | VARCHAR(255) | NOT NULL | タイトル |
@@ -141,14 +174,21 @@ ViewerとAlbumの所属関係を管理する。
 | description | TEXT | NOT NULL | 説明 |
 | photo_key | TEXT | NOT NULL | R2オブジェクトキー |
 | photo_caption | TEXT | NOT NULL | 写真の説明 |
-| created_at | TIMESTAMPTZ | NOT NULL | 作成日時 |
-| updated_at | TIMESTAMPTZ | NOT NULL | 更新日時 |
+| created_at | TIMESTAMPTZ | NOT NULL, DEFAULT CURRENT_TIMESTAMP | 作成日時 |
+| updated_at | TIMESTAMPTZ | NOT NULL, DEFAULT CURRENT_TIMESTAMP | 更新日時 |
 
-方針:
+制約・方針:
+
+- sort_orderは0以上とする。
+- UNIQUE(album_id, sort_order)とする。
+- 一意制約はDEFERRABLE INITIALLY IMMEDIATEとする。
+- 並び替え時はトランザクション内で制約を遅延させ、最終状態で一意性を保証する。
 - 写真本体はCloudflare R2に保存する。
 - PostgreSQLにはR2のオブジェクトキーを保存する。
-- 表示順はsort_orderで管理する。
 - 写真の公開URLを永続的な識別子として扱わない。
+- オブジェクトキーはアップロードごとに新規生成し、再利用しない。
+- Memory削除時はR2削除ジョブを同一DBトランザクション内で登録する。
+- Album削除時も関連MemoryのR2削除ジョブを登録する。
 
 ### 3.7 messages
 
@@ -156,20 +196,25 @@ ViewerとAlbumの所属関係を管理する。
 
 | Column | Type | Constraint | Description |
 |---|---|---|---|
-| id | UUID | PK | Message ID |
+| id | UUID | PK, DEFAULT gen_random_uuid() | Message ID |
 | album_id | UUID | FK, NOT NULL | 所属アルバムID |
 | sort_order | INTEGER | NOT NULL | 表示順 |
 | sender_name | VARCHAR(255) | NOT NULL | 送り主の表示名 |
 | recipient_name | VARCHAR(255) | NOT NULL | 宛先の表示名 |
 | content | TEXT | NOT NULL | メッセージ本文 |
 | signature | VARCHAR(255) | NOT NULL | 署名 |
-| created_at | TIMESTAMPTZ | NOT NULL | 作成日時 |
-| updated_at | TIMESTAMPTZ | NOT NULL | 更新日時 |
+| created_at | TIMESTAMPTZ | NOT NULL, DEFAULT CURRENT_TIMESTAMP | 作成日時 |
+| updated_at | TIMESTAMPTZ | NOT NULL, DEFAULT CURRENT_TIMESTAMP | 更新日時 |
 
-方針:
-- 表示順はsort_orderで管理する。
+制約・方針:
+
+- sort_orderは0以上とする。
+- UNIQUE(album_id, sort_order)とする。
+- 一意制約はDEFERRABLE INITIALLY IMMEDIATEとする。
+- 並び替え時はトランザクション内で制約を遅延させる。
 - sender_nameとrecipient_nameは現時点では表示用の文字列として扱う。
-- Viewerとの外部キー関係は、要件が確定するまで設けない。
+- Viewerとの外部キー関係は設けない。
+- Album削除時はCASCADE削除する。
 
 ### 3.8 refresh_tokens
 
@@ -177,18 +222,20 @@ Refresh Tokenを管理する。
 
 | Column | Type | Constraint | Description |
 |---|---|---|---|
-| id | UUID | PK | Token ID |
+| id | UUID | PK, DEFAULT gen_random_uuid() | Token ID |
 | viewer_id | UUID | FK, NOT NULL | ユーザーID |
 | token_hash | VARCHAR(255) | UNIQUE, NOT NULL | Tokenのハッシュ |
 | family_id | UUID | NOT NULL | TokenファミリーID |
 | expires_at | TIMESTAMPTZ | NOT NULL | 有効期限 |
 | revoked_at | TIMESTAMPTZ | NULL | 失効日時 |
-| created_at | TIMESTAMPTZ | NOT NULL | 作成日時 |
+| created_at | TIMESTAMPTZ | NOT NULL, DEFAULT CURRENT_TIMESTAMP | 作成日時 |
 
 方針:
+
 - Refresh Tokenはハッシュ化して保存する。
 - Token更新時は旧Tokenを失効させる。
 - Token再利用を検知した場合は関連するTokenファミリーを失効させる。
+- Viewer削除時はCASCADE削除する。
 
 ### 3.9 registration_sessions
 
@@ -196,19 +243,21 @@ Refresh Tokenを管理する。
 
 | Column | Type | Constraint | Description |
 |---|---|---|---|
-| id | UUID | PK | セッションID |
+| id | UUID | PK, DEFAULT gen_random_uuid() | セッションID |
 | token_hash | VARCHAR(255) | UNIQUE, NOT NULL | セッションTokenのハッシュ |
 | provider | VARCHAR(20) | NOT NULL | 認証プロバイダー |
 | provider_user_id | VARCHAR(255) | NOT NULL | プロバイダー側のユーザーID |
 | expires_at | TIMESTAMPTZ | NOT NULL | 有効期限 |
 | used_at | TIMESTAMPTZ | NULL | 使用日時 |
-| created_at | TIMESTAMPTZ | NOT NULL | 作成日時 |
+| created_at | TIMESTAMPTZ | NOT NULL, DEFAULT CURRENT_TIMESTAMP | 作成日時 |
 
 方針:
+
 - 初期有効期限は10分とする。
 - 登録処理以外のAPIには利用できない。
 - 使用済みセッションは再利用できない。
 - Tokenはハッシュ化して保存する。
+- providerはMVPでは`google`のみを許可する。
 
 ### 3.10 oauth_transactions
 
@@ -216,60 +265,164 @@ OAuth認証処理に必要な一時情報を管理する。
 
 | Column | Type | Constraint | Description |
 |---|---|---|---|
-| id | UUID | PK | トランザクションID |
+| id | UUID | PK, DEFAULT gen_random_uuid() | トランザクションID |
+| provider | VARCHAR(20) | NOT NULL | 認証プロバイダー |
 | state_hash | VARCHAR(255) | UNIQUE, NOT NULL | stateのハッシュ |
-| nonce | VARCHAR(255) | NOT NULL | nonce |
+| nonce_hash | VARCHAR(255) | NOT NULL | nonceのハッシュ |
 | code_verifier_encrypted | TEXT | NOT NULL | 暗号化したPKCE verifier |
 | expires_at | TIMESTAMPTZ | NOT NULL | 有効期限 |
 | consumed_at | TIMESTAMPTZ | NULL | 使用日時 |
-| created_at | TIMESTAMPTZ | NOT NULL | 作成日時 |
+| created_at | TIMESTAMPTZ | NOT NULL, DEFAULT CURRENT_TIMESTAMP | 作成日時 |
 
 方針:
+
+- providerはMVPでは`google`のみを許可する。
 - stateはハッシュ化して保存する。
+- nonceはハッシュ化して保存する。
 - PKCE code_verifierはトークン交換時に必要なため、暗号化して保存する。
 - 一度使用したOAuth transactionは再利用できない。
-- nonceの保存形式・暗号化要否は実装時にセキュリティレビューで確定する。
+- OAuth callback時にはstate、nonce、有効期限、未使用状態を検証する。
+- code_verifierの暗号化鍵はDBに保存せず、環境変数等で安全に管理する。
+
+### 3.11 r2_deletion_jobs
+
+Cloudflare R2上のオブジェクト削除処理を管理するOutboxテーブル。
+
+| Column | Type | Constraint | Description |
+|---|---|---|---|
+| id | UUID | PK, DEFAULT gen_random_uuid() | ジョブID |
+| object_key | TEXT | UNIQUE, NOT NULL | R2オブジェクトキー |
+| status | VARCHAR(20) | NOT NULL, DEFAULT 'pending' | ジョブ状態 |
+| attempt_count | INTEGER | NOT NULL, DEFAULT 0 | 試行回数 |
+| next_attempt_at | TIMESTAMPTZ | NOT NULL, DEFAULT CURRENT_TIMESTAMP | 次回実行日時 |
+| locked_at | TIMESTAMPTZ | NULL | 処理開始日時 |
+| last_error | TEXT | NULL | 最終エラー |
+| created_at | TIMESTAMPTZ | NOT NULL, DEFAULT CURRENT_TIMESTAMP | 作成日時 |
+| updated_at | TIMESTAMPTZ | NOT NULL, DEFAULT CURRENT_TIMESTAMP | 更新日時 |
+| completed_at | TIMESTAMPTZ | NULL | 完了日時 |
+
+制約:
+
+- statusは`pending`、`processing`、`completed`、`failed`のみ許可する。
+- attempt_countは0以上とする。
+- object_keyは一意とする。
+- object_keyはアップロードごとに新規生成し、再利用しない。
+- MemoryやAlbumへの外部キーは設定しない。
+
+処理方針:
+
+1. Memory削除時、同一DBトランザクション内で削除ジョブを登録する。
+2. Album削除時、関連Memoryのphoto_keyを取得し、削除ジョブを登録してからAlbumを削除する。
+3. Workerがpending状態かつnext_attempt_atを過ぎたジョブを取得する。
+4. WorkerはR2オブジェクトを削除する。
+5. 削除成功時はcompletedに更新する。
+6. 削除失敗時はattempt_countを増加させ、指数バックオフで再試行する。
+7. 最大10回失敗した場合はfailedに更新する。
+8. processing状態のまま一定時間経過したジョブは、Worker再起動などによる処理中断と判断し、再試行対象に戻す。
+9. R2削除は冪等性を前提とし、対象オブジェクトが既に存在しない場合も削除成功として扱う。
+10. failedジョブは管理者が確認し、必要に応じて再実行できるようにする。
+
+再試行方針:
+
+- 指数バックオフを使用する。
+- 待機時間には上限を設定する。
+- 実際の待機時間にはランダムな揺らぎ（jitter）を加える。
+- 最大試行回数は10回とする。
 
 ## 4. Index Design
 
-以下のインデックスを基本候補とする。
-
 | Table | Index | Purpose |
 |---|---|---|
+| viewers | UNIQUE INDEX (lower(username)) | 大文字・小文字を区別しない一意性 |
 | auth_identities | UNIQUE(provider, provider_user_id) | 外部認証アカウントの一意性 |
 | auth_identities | UNIQUE(viewer_id, provider) | 同一Providerの重複紐付け防止 |
+| albums | UNIQUE(code) | アルバム識別コード |
 | album_viewers | UNIQUE(album_id, viewer_id) | 重複参加防止 |
 | album_viewers | (viewer_id, album_id) | ユーザー所属アルバム検索 |
-| memories | (album_id, sort_order) | アルバム内Memory取得 |
-| messages | (album_id, sort_order) | アルバム内Message取得 |
+| album_invitations | UNIQUE(code_hash) | 招待コード検索 |
+| memories | UNIQUE(album_id, sort_order) | アルバム内表示順の一意性 |
+| messages | UNIQUE(album_id, sort_order) | アルバム内表示順の一意性 |
 | refresh_tokens | UNIQUE(token_hash) | Token検索 |
+| refresh_tokens | (family_id) | Tokenファミリー検索 |
 | registration_sessions | UNIQUE(token_hash) | 登録セッション検索 |
 | oauth_transactions | UNIQUE(state_hash) | OAuth transaction検索 |
+| r2_deletion_jobs | UNIQUE(object_key) | 重複削除ジョブ防止 |
+| r2_deletion_jobs | (status, next_attempt_at) | Workerの実行対象検索 |
 
 実際のクエリとEXPLAINを確認し、必要に応じて調整する。
 
 ## 5. Referential Integrity
 
-- auth_identities.viewer_id → viewers.id
-- album_viewers.album_id → albums.id
-- album_viewers.viewer_id → viewers.id
-- album_invitations.album_id → albums.id
-- memories.album_id → albums.id
-- messages.album_id → albums.id
-- refresh_tokens.viewer_id → viewers.id
+### 5.1 Foreign Keys
 
-外部キーのON DELETE動作は、データ削除方針の確定後に決定する。
+| Child | Column | Parent | ON DELETE |
+|---|---|---|---|
+| auth_identities | viewer_id | viewers.id | CASCADE |
+| album_viewers | album_id | albums.id | CASCADE |
+| album_viewers | viewer_id | viewers.id | CASCADE |
+| album_invitations | album_id | albums.id | CASCADE |
+| memories | album_id | albums.id | CASCADE |
+| messages | album_id | albums.id | CASCADE |
+| refresh_tokens | viewer_id | viewers.id | CASCADE |
+
+### 5.2 Tables Without Foreign Keys
+
+以下のテーブルは意図的に外部キーを持たない。
+
+- registration_sessions
+- oauth_transactions
+- r2_deletion_jobs
+
+registration_sessionsとoauth_transactionsは認証処理中の一時情報であり、r2_deletion_jobsは元のMemoryやAlbumが削除された後も処理を継続する必要があるためである。
 
 ## 6. Deletion Policy
 
-以下は未確定事項とする。
+### 6.1 Album Deletion
 
-- Album削除時にMemory・Message・AlbumViewer・AlbumInvitationを連動削除するか。
-- Viewer削除時にAuthIdentity・Refresh Token・AlbumViewerを連動削除するか。
-- Memory削除時にR2オブジェクトを即時削除するか。
-- AlbumやMemoryを物理削除するか、論理削除するか。
+Albumを削除すると、以下をCASCADE削除する。
 
-R2の削除はDBトランザクションと同時に実行できないため、削除処理の順序と失敗時の再試行方法を別途設計する。
+- album_viewers
+- album_invitations
+- memories
+- messages
+
+ただし、Memoryに紐付くR2オブジェクトはDBのCASCADEだけでは削除できない。
+
+そのため、Album削除処理では次の操作を同一DBトランザクション内で実施する。
+
+1. 対象Albumに紐付くMemoryのphoto_keyを取得する。
+2. photo_keyごとにr2_deletion_jobsを登録する。
+3. Albumを削除する。
+4. トランザクションをコミットする。
+
+DBトランザクションが失敗した場合、削除ジョブも登録されない。
+
+### 6.2 Viewer Deletion
+
+Viewerを削除すると、以下をCASCADE削除する。
+
+- auth_identities
+- refresh_tokens
+- album_viewers
+
+Viewer削除によってAlbumやAlbum内コンテンツは削除しない。
+
+### 6.3 Memory Deletion
+
+Memory削除時は、次の操作を同一DBトランザクション内で実施する。
+
+1. 対象Memoryのphoto_keyを取得する。
+2. r2_deletion_jobsに削除ジョブを登録する。
+3. Memoryを削除する。
+4. トランザクションをコミットする。
+
+R2削除はWorkerが非同期で実施する。
+
+### 6.4 Physical Deletion
+
+MVPではAlbum、Viewer、Memory、Messageを物理削除する。
+
+R2削除ジョブは処理履歴として保持し、完了済みジョブも原則として削除しない。
 
 ## 7. Authorization
 
@@ -292,24 +445,35 @@ MVPの権限は以下とする。
 | AlbumViewer | Manage | Allow | Deny |
 | AlbumInvitation | Manage | Allow | Deny |
 
-Editor権限はMVP後に実装する。
-
-認可判定は必ずBackendで実施する。クライアントから送信されたroleやviewerIdを認可の根拠として使用しない。
+- Editor権限はMVP後に実装する。
+- 認可判定は必ずBackendで実施する。
+- クライアントから送信されたroleやviewerIdを認可の根拠として使用しない。
+- Viewerは所属しているAlbumのコンテンツのみ閲覧できる。
 
 ## 8. Open Questions
 
-以下は実装前に確定する。
+以下は実装時に確定する事項とする。
 
-1. Album削除時の関連データの扱い
-2. R2オブジェクトの削除・更新方針
-3. 招待コードの利用回数制限
-4. Messageの送り主・宛先とViewerの関連付け
-5. OAuth一時情報の保存先とnonceの保護方式
-6. Hostの初期作成・権限付与方法
-7. sort_orderの一意性をアルバム内で保証するか
+1. 招待コードの利用回数制限
+2. Messageの送り主・宛先とViewerの関連付け
+3. Hostの初期作成・権限付与方法
+4. failed状態のR2削除ジョブに対する管理者向け再実行方法
+5. R2削除ジョブの保持期間・監視方法
 
 ## 9. Implementation Policy
 
-この設計をレビューした後、PostgreSQL migrationを作成する。
+以下の順序で実装する。
 
-DB制約、Repository、Service、Handler、認証・認可テストの順に実装を進める。
+1. PostgreSQL migration
+2. Database connection / transaction management
+3. Repository
+4. Service
+5. Handler
+6. Authentication / Authorization
+7. Unit tests / Integration tests
+8. R2 deletion worker
+9. API integration
+
+DB制約による整合性保証とBackend側の入力検証を併用する。
+
+外部サービスとの処理はDBトランザクションに含めず、Outboxパターンなどを使用する。
