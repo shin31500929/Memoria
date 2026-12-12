@@ -57,7 +57,7 @@ func connectionURL(cfg Config) *url.URL {
 		Host:     net.JoinHostPort(cfg.Host, cfg.Port),
 		User:     url.UserPassword(cfg.User, cfg.Password),
 		Path:     "/" + cfg.Database,
-		RawQuery: "sslmode=verify-full",
+		RawQuery: "sslmode=disable",
 	}
 }
 

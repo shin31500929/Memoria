@@ -6,18 +6,20 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/shin31500929/Memoria/backend/internal/response"
 )
 
-type HealthHandler struct {
-	db *pgxpool.Pool
+// DBPinger はデータベースの接続確認に必要なインターフェース。
+type DBPinger interface {
+	Ping(ctx context.Context) error
 }
 
-func NewHealthHandler(db *pgxpool.Pool) *HealthHandler {
-	return &HealthHandler{
-		db: db,
-	}
+type HealthHandler struct {
+	db DBPinger
+}
+
+func NewHealthHandler(db DBPinger) *HealthHandler {
+	return &HealthHandler{db: db}
 }
 
 func (h *HealthHandler) Check(c *gin.Context) {
@@ -25,20 +27,11 @@ func (h *HealthHandler) Check(c *gin.Context) {
 	defer cancel()
 
 	if err := h.db.Ping(ctx); err != nil {
-		response.Error(
-			c,
-			http.StatusServiceUnavailable,
-			"Database is unavailable",
-		)
+		response.Error(c, http.StatusServiceUnavailable, "Database is unavailable")
 		return
 	}
 
-	response.Success(
-		c,
-		http.StatusOK,
-		"Health check successful",
-		gin.H{
-			"database": "connected",
-		},
-	)
+	response.Success(c, http.StatusOK, "Health check successful", gin.H{
+		"database": "connected",
+	})
 }

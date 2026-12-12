@@ -1,8 +1,8 @@
+
 package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -14,6 +14,7 @@ import (
 
 	"github.com/joho/godotenv"
 	"github.com/shin31500929/Memoria/backend/internal/database"
+	"github.com/shin31500929/Memoria/backend/internal/router"
 )
 
 func main() {
@@ -54,35 +55,8 @@ func run() error {
 
 	log.Println("Successfully connected to PostgreSQL")
 
-	// HTTPサーバーを設定する。
-	mux := http.NewServeMux()
-
-	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet {
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-			return
-		}
-
-		pingCtx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
-		defer cancel()
-
-		if err := pool.Ping(pingCtx); err != nil {
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusServiceUnavailable)
-			_ = json.NewEncoder(w).Encode(map[string]string{
-				"status":   "unhealthy",
-				"database": "disconnected",
-			})
-			return
-		}
-
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		_ = json.NewEncoder(w).Encode(map[string]string{
-			"status":   "ok",
-			"database": "connected",
-		})
-	})
+	// Gin Routerを生成する。
+	r := router.New(pool)
 
 	port := os.Getenv("APP_PORT")
 	if port == "" {
@@ -91,7 +65,7 @@ func run() error {
 
 	server := &http.Server{
 		Addr:              ":" + port,
-		Handler:           mux,
+		Handler:           r,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

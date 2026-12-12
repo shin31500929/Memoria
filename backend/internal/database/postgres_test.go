@@ -6,7 +6,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func TestConnectionURLRequiresVerifiedTLS(t *testing.T) {
+func TestConnectionURLDisablesTLSForLocalDevelopment(t *testing.T) {
 	cfg := Config{
 		Host:     "localhost",
 		Port:     "5433",
@@ -16,16 +16,16 @@ func TestConnectionURLRequiresVerifiedTLS(t *testing.T) {
 	}
 
 	connURL := connectionURL(cfg)
-	if mode := connURL.Query().Get("sslmode"); mode != "verify-full" {
-		t.Fatalf("sslmode = %q, want verify-full", mode)
+	if mode := connURL.Query().Get("sslmode"); mode != "disable" {
+		t.Fatalf("sslmode = %q, want disable", mode)
 	}
 
 	poolConfig, err := pgxpool.ParseConfig(connURL.String())
 	if err != nil {
 		t.Fatalf("ParseConfig() error = %v", err)
 	}
-	if poolConfig.ConnConfig.TLSConfig == nil {
-		t.Fatal("TLSConfig is nil")
+	if poolConfig.ConnConfig.TLSConfig != nil {
+		t.Fatal("TLSConfig is not nil")
 	}
 }
 

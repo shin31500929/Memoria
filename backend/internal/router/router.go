@@ -2,11 +2,10 @@ package router
 
 import (
 	"github.com/gin-gonic/gin"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/shin31500929/Memoria/backend/internal/handler"
 )
 
-func New(db *pgxpool.Pool) *gin.Engine {
+func New(db handler.DBPinger) *gin.Engine {
 	r := gin.New() //GinのEnginを新しい生成
 
 	//ミドルウェアの登録
