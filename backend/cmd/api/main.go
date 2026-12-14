@@ -1,4 +1,3 @@
-
 package main
 
 import (
@@ -13,6 +12,7 @@ import (
 	"time"
 
 	"github.com/joho/godotenv"
+	"github.com/shin31500929/Memoria/backend/internal/auth"
 	"github.com/shin31500929/Memoria/backend/internal/database"
 	"github.com/shin31500929/Memoria/backend/internal/router"
 )
@@ -55,8 +55,22 @@ func run() error {
 
 	log.Println("Successfully connected to PostgreSQL")
 
+	// 認証設定を読み込む。
+	authCfg, err := auth.LoadConfigFromEnv()
+	if err != nil {
+		return fmt.Errorf("failed to load auth config: %w", err)
+	}
+
+	googleClient := auth.NewGoogleClient(ctx, authCfg, auth.DefaultGoogleEndpoints())
+	authService := auth.NewService(auth.NewPostgresStore(pool), googleClient, authCfg.EncryptionKey)
+
 	// Gin Routerを生成する。
-	r := router.New(pool)
+	r := router.New(router.Dependencies{
+		DB:           pool,
+		AuthService:  authService,
+		FrontendURL:  authCfg.FrontendURL,
+		CookieSecure: authCfg.CookieSecure,
+	})
 
 	port := os.Getenv("APP_PORT")
 	if port == "" {
