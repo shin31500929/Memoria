@@ -13,7 +13,11 @@ import (
 type Dependencies struct {
 	DB          handler.DBPinger
 	AuthService handler.AuthService
-	FrontendURL string
+	// RegistrationService は初回登録API。
+	RegistrationService handler.RegistrationService
+	// RegistrationLimiter は登録APIのレート制限。
+	RegistrationLimiter handler.RateLimiter
+	FrontendURL         string
 	// CookieSecure はCookieにSecure属性を付与するかどうか。
 	CookieSecure bool
 }
@@ -25,6 +29,10 @@ func New(deps Dependencies) *gin.Engine {
 	r.Use(gin.LoggerWithFormatter(logFormatter)) //HTTPリクエストの情報を出力
 	r.Use(gin.Recovery())                        //panicが発生した場合に、プログラム全体が以上終了することを防ぐ
 
+	// X-Forwarded-Forを信用しない。リバースプロキシ配下で動かす場合は、
+	// そのプロキシのみをSetTrustedProxiesで指定すること（レート制限のIP判定に影響する）。
+	_ = r.SetTrustedProxies(nil)
+
 	healthHandler := handler.NewHealthHandler(deps.DB)
 	r.GET("/health", healthHandler.Check)
 
@@ -34,6 +42,11 @@ func New(deps Dependencies) *gin.Engine {
 	authGroup := api.Group("/auth")
 	authGroup.GET("/google", authHandler.StartGoogle)
 	authGroup.GET("/google/callback", authHandler.GoogleCallback)
+
+	registrationHandler := handler.NewRegistrationHandler(deps.RegistrationService, deps.RegistrationLimiter, deps.CookieSecure)
+	registrationGroup := api.Group("/registration")
+	registrationGroup.POST("/verify-invitation", registrationHandler.VerifyInvitation)
+	registrationGroup.POST("/complete", registrationHandler.Complete)
 
 	return r
 }

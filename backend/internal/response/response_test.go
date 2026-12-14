@@ -68,3 +68,23 @@ func TestError(t *testing.T) {
 		t.Errorf("message = %q, want invalid request", got.Message)
 	}
 }
+
+func TestErrorWithCode(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	r := gin.New()
+	r.GET("/test", func(c *gin.Context) {
+		ErrorWithCode(c, http.StatusUnprocessableEntity, "INVITATION_INVALID", "invalid invitation")
+	})
+
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/test", nil))
+
+	var got Response
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatalf("JSON decode error: %v", err)
+	}
+	if rec.Code != http.StatusUnprocessableEntity || got.Status != "error" || got.Code != "INVITATION_INVALID" {
+		t.Errorf("got %d %+v", rec.Code, got)
+	}
+}
