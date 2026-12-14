@@ -196,7 +196,23 @@ Refresh TokenはHttpOnly Cookieで送信する。
 
 ```json
 {
-  "invitationCode": "example-invitation-code"
+  "invitationCode": "ABCD-EFGH-JKMN-PQRS",
+  "username": "shin"
+}
+```
+
+`username`は1〜30文字、前後の空白なし、大文字・小文字を区別せず一意とする（`viewers.username`の制約に従う）。
+
+成功時は201を返し、Refresh TokenをHttpOnly Cookieで発行して登録用セッションのCookieを削除する。
+
+成功レスポンス：
+
+```json
+{
+  "data": {
+    "viewer": { "id": "viewer-001", "username": "shin" },
+    "album": { "id": "album-001", "title": "Our Memories" }
+  }
 }
 ```
 
@@ -352,6 +368,9 @@ MVPでは以下の方針とする。
 | CONFLICT | 409 | データ競合 |
 | INVITATION_INVALID | 422 | 招待コード無効 |
 | INVITATION_EXPIRED | 422 | 招待コード期限切れ |
+| REGISTRATION_SESSION_EXPIRED | 401 | 登録用セッション期限切れ |
+| REGISTRATION_SESSION_USED | 401 | 登録用セッション使用済み |
+| USERNAME_TAKEN | 409 | ユーザー名が使用済み |
 | RATE_LIMITED | 429 | リクエスト制限超過 |
 | INTERNAL_ERROR | 500 | サーバー内部エラー |
 

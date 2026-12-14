@@ -78,3 +78,24 @@ func TestLogFormatterOmitsQuery(t *testing.T) {
 		t.Errorf("log line must contain path: %s", line)
 	}
 }
+
+func TestNewRegistrationRoutes(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	r := New(Dependencies{DB: &mockDB{}})
+
+	want := map[string]bool{
+		"/api/v1/registration/verify-invitation": false,
+		"/api/v1/registration/complete":          false,
+	}
+	for _, route := range r.Routes() {
+		if _, ok := want[route.Path]; ok && route.Method == http.MethodPost {
+			want[route.Path] = true
+		}
+	}
+	for path, found := range want {
+		if !found {
+			t.Errorf("route POST %s is not registered", path)
+		}
+	}
+}

@@ -141,30 +141,36 @@ func (h *AuthHandler) redirectWithError(c *gin.Context, code string) {
 }
 
 func (h *AuthHandler) setCookie(c *gin.Context, name, value, path string, expiresAt time.Time) {
-	maxAge := int(expiresAt.Sub(h.now()).Seconds())
+	setCookie(c, name, value, path, maxAgeUntil(expiresAt, h.now()), h.cookieSecure)
+}
+
+func (h *AuthHandler) clearCookie(c *gin.Context, name, path string) {
+	clearCookie(c, name, path, h.cookieSecure)
+}
+
+// maxAgeUntil はexpiresAtまでの秒数を返す。期限切れの場合は-1（即時削除）。
+func maxAgeUntil(expiresAt, now time.Time) int {
+	maxAge := int(expiresAt.Sub(now).Seconds())
 	if maxAge <= 0 {
-		maxAge = -1
+		return -1
 	}
+	return maxAge
+}
+
+func setCookie(c *gin.Context, name, value, path string, maxAge int, secure bool) {
 	http.SetCookie(c.Writer, &http.Cookie{
 		Name:     name,
 		Value:    value,
 		Path:     path,
 		MaxAge:   maxAge,
 		HttpOnly: true,
-		Secure:   h.cookieSecure,
+		Secure:   secure,
 		// GoogleからのトップレベルGETリダイレクトでも送信されるようLaxとする。
+		// クロスサイトのPOSTには送信されない。
 		SameSite: http.SameSiteLaxMode,
 	})
 }
 
-func (h *AuthHandler) clearCookie(c *gin.Context, name, path string) {
-	http.SetCookie(c.Writer, &http.Cookie{
-		Name:     name,
-		Value:    "",
-		Path:     path,
-		MaxAge:   -1,
-		HttpOnly: true,
-		Secure:   h.cookieSecure,
-		SameSite: http.SameSiteLaxMode,
-	})
+func clearCookie(c *gin.Context, name, path string, secure bool) {
+	setCookie(c, name, "", path, -1, secure)
 }

@@ -79,3 +79,9 @@ func newGCM(key []byte) (cipher.AEAD, error) {
 	}
 	return cipher.NewGCM(block)
 }
+
+// NewRandomToken は推測困難なランダムトークンを生成する（他パッケージ向け）。
+func NewRandomToken() (string, error) { return newRandomToken() }
+
+// HashToken はトークンをDB保存用にハッシュ化する（他パッケージ向け）。
+func HashToken(token string) string { return hashToken(token) }

@@ -14,6 +14,8 @@ import (
 	"github.com/joho/godotenv"
 	"github.com/shin31500929/Memoria/backend/internal/auth"
 	"github.com/shin31500929/Memoria/backend/internal/database"
+	"github.com/shin31500929/Memoria/backend/internal/ratelimit"
+	"github.com/shin31500929/Memoria/backend/internal/registration"
 	"github.com/shin31500929/Memoria/backend/internal/router"
 )
 
@@ -66,10 +68,13 @@ func run() error {
 
 	// Gin Routerを生成する。
 	r := router.New(router.Dependencies{
-		DB:           pool,
-		AuthService:  authService,
-		FrontendURL:  authCfg.FrontendURL,
-		CookieSecure: authCfg.CookieSecure,
+		DB:                  pool,
+		AuthService:         authService,
+		RegistrationService: registration.NewService(registration.NewPostgresStore(pool)),
+		// 登録APIは接続元IP・登録用セッションごとに10分間で10回までに制限する。
+		RegistrationLimiter: ratelimit.New(10, 10*time.Minute),
+		FrontendURL:         authCfg.FrontendURL,
+		CookieSecure:        authCfg.CookieSecure,
 	})
 
 	port := os.Getenv("APP_PORT")
