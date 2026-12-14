@@ -2,8 +2,13 @@ package registration
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"os"
 	"time"
 
 	"github.com/shin31500929/Memoria/backend/internal/auth"
@@ -75,12 +80,14 @@ type Store interface {
 
 // Service は初回登録の業務ロジック。
 type Service struct {
-	store Store
-	now   func() time.Time
+	store            Store
+	invitationSecret []byte
+	now              func() time.Time
 }
 
-func NewService(store Store) *Service {
-	return &Service{store: store, now: time.Now}
+// NewService はServiceを生成する。invitationSecretは招待コードのハッシュ化に使用する秘密鍵。
+func NewService(store Store, invitationSecret []byte) *Service {
+	return &Service{store: store, invitationSecret: invitationSecret, now: time.Now}
 }
 
 // VerifyInvitation は登録用セッションと招待コードを事前確認し、招待先のアルバムを返す。
@@ -100,7 +107,7 @@ func (s *Service) VerifyInvitation(ctx context.Context, sessionToken, invitation
 		return Album{}, err
 	}
 
-	invitation, err := s.store.FindInvitation(ctx, HashInvitationCode(code))
+	invitation, err := s.store.FindInvitation(ctx, HashInvitationCode(s.invitationSecret, code))
 	if err != nil {
 		return Album{}, err
 	}
@@ -136,7 +143,7 @@ func (s *Service) Complete(ctx context.Context, sessionToken, invitationCode, us
 	expiresAt := now.Add(auth.RefreshTokenTTL)
 	result, err := s.store.Complete(ctx, CompleteParams{
 		SessionTokenHash:    auth.HashToken(sessionToken),
-		InvitationCodeHash:  HashInvitationCode(code),
+		InvitationCodeHash:  HashInvitationCode(s.invitationSecret, code),
 		Username:            username,
 		RefreshTokenHash:    auth.HashToken(refreshToken),
 		RefreshTokenExpires: expiresAt,
@@ -179,7 +186,30 @@ func CheckInvitation(inv Invitation, now time.Time) error {
 }
 
 // HashInvitationCode は正規化済みの招待コードをDB保存用にハッシュ化する。
-// 招待コードは約78bitのランダム値のため、SHA-256で十分に総当たりが困難である。
-func HashInvitationCode(normalizedCode string) string {
-	return auth.HashToken("invitation:" + normalizedCode)
+// 招待コードは8文字（約39bit）と短く、単純なハッシュではDB流出時に総当たりで
+// 復元されるため、サーバーのみが持つ秘密鍵によるHMAC-SHA256を使用する。
+func HashInvitationCode(secret []byte, normalizedCode string) string {
+	mac := hmac.New(sha256.New, secret)
+	mac.Write([]byte(normalizedCode))
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
+// MinInvitationSecretBytes は招待コード用秘密鍵の最小バイト数。
+const MinInvitationSecretBytes = 32
+
+// LoadInvitationSecretFromEnv は環境変数 INVITATION_CODE_SECRET（base64）から秘密鍵を読み込む。
+// 鍵を変更すると既存の招待コードは使えなくなる。
+func LoadInvitationSecretFromEnv() ([]byte, error) {
+	raw := os.Getenv("INVITATION_CODE_SECRET")
+	if raw == "" {
+		return nil, errors.New("INVITATION_CODE_SECRET is required")
+	}
+	secret, err := base64.StdEncoding.DecodeString(raw)
+	if err != nil {
+		return nil, errors.New("INVITATION_CODE_SECRET must be base64 encoded")
+	}
+	if len(secret) < MinInvitationSecretBytes {
+		return nil, fmt.Errorf("INVITATION_CODE_SECRET must be at least %d bytes", MinInvitationSecretBytes)
+	}
+	return secret, nil
 }

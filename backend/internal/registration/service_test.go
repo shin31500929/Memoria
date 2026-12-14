@@ -11,8 +11,10 @@ import (
 
 const (
 	testSessionToken   = "registration-session-token"
-	testInvitationCode = "ABCD-EFGH-JKMN-PQRS"
+	testInvitationCode = "ab23-cd45"
 )
+
+var testSecret = []byte("test-invitation-secret-32-bytes!")
 
 type fakeStore struct {
 	session       Session
@@ -57,7 +59,7 @@ func newValidFakeStore(now time.Time) *fakeStore {
 }
 
 func newTestService(store Store, now time.Time) *Service {
-	s := NewService(store)
+	s := NewService(store, testSecret)
 	s.now = func() time.Time { return now }
 	return s
 }
@@ -66,7 +68,7 @@ func TestVerifyInvitationSuccess(t *testing.T) {
 	now := time.Now()
 	store := newValidFakeStore(now)
 
-	album, err := newTestService(store, now).VerifyInvitation(context.Background(), testSessionToken, "abcd efgh jkmn pqrs")
+	album, err := newTestService(store, now).VerifyInvitation(context.Background(), testSessionToken, " ab23 cd45 ")
 	if err != nil {
 		t.Fatalf("VerifyInvitation() error = %v", err)
 	}
@@ -76,7 +78,7 @@ func TestVerifyInvitationSuccess(t *testing.T) {
 	if store.gotSessionHash != auth.HashToken(testSessionToken) {
 		t.Error("session must be looked up by hash")
 	}
-	if store.gotInvitationHash != HashInvitationCode("ABCDEFGHJKMNPQRS") {
+	if store.gotInvitationHash != HashInvitationCode(testSecret, "AB23CD45") {
 		t.Error("invitation must be looked up by hash of normalized code")
 	}
 }
@@ -135,7 +137,7 @@ func TestCompletePassesHashedValuesToStore(t *testing.T) {
 	if p.SessionTokenHash != auth.HashToken(testSessionToken) {
 		t.Error("session token must be passed as hash")
 	}
-	if p.InvitationCodeHash != HashInvitationCode("ABCDEFGHJKMNPQRS") {
+	if p.InvitationCodeHash != HashInvitationCode(testSecret, "AB23CD45") {
 		t.Error("invitation code must be passed as hash")
 	}
 	if p.Username != "shin" || !p.Now.Equal(now) {
@@ -167,7 +169,7 @@ func TestCompleteValidatesInputBeforeStore(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			store := newValidFakeStore(time.Now())
-			_, err := NewService(store).Complete(context.Background(), testSessionToken, tt.code, tt.username)
+			_, err := NewService(store, testSecret).Complete(context.Background(), testSessionToken, tt.code, tt.username)
 			if !errors.Is(err, tt.want) {
 				t.Fatalf("error = %v, want %v", err, tt.want)
 			}
@@ -182,7 +184,7 @@ func TestCompletePropagatesStoreErrors(t *testing.T) {
 	store := newValidFakeStore(time.Now())
 	store.completeErr = ErrUsernameTaken
 
-	_, err := NewService(store).Complete(context.Background(), testSessionToken, testInvitationCode, "shin")
+	_, err := NewService(store, testSecret).Complete(context.Background(), testSessionToken, testInvitationCode, "shin")
 	if !errors.Is(err, ErrUsernameTaken) {
 		t.Fatalf("error = %v, want ErrUsernameTaken", err)
 	}

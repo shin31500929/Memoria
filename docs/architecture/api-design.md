@@ -196,10 +196,12 @@ Refresh TokenはHttpOnly Cookieで送信する。
 
 ```json
 {
-  "invitationCode": "ABCD-EFGH-JKMN-PQRS",
+  "invitationCode": "AB23CD45",
   "username": "shin"
 }
 ```
+
+招待コードは英大文字と数字からなる8文字とする（読み間違えやすい O/0・I/1/L・U/V は使用しない）。入力時の小文字・空白・ハイフンは無視する。DBにはサーバーの秘密鍵によるHMAC-SHA256のみを保存する。
 
 `username`は1〜30文字、前後の空白なし、大文字・小文字を区別せず一意とする（`viewers.username`の制約に従う）。
 

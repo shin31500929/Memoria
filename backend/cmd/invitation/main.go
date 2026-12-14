@@ -44,6 +44,11 @@ func run(albumCode string, ttl time.Duration) error {
 		return fmt.Errorf("failed to load .env: %w", err)
 	}
 
+	secret, err := registration.LoadInvitationSecretFromEnv()
+	if err != nil {
+		return err
+	}
+
 	cfg, err := database.LoadConfigFromEnv()
 	if err != nil {
 		return fmt.Errorf("failed to load database config: %w", err)
@@ -81,7 +86,7 @@ func run(albumCode string, ttl time.Duration) error {
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO album_invitations (album_id, code_hash, expires_at)
 		VALUES ($1, $2, $3)`,
-		albumID, registration.HashInvitationCode(normalized), expiresAt,
+		albumID, registration.HashInvitationCode(secret, normalized), expiresAt,
 	); err != nil {
 		return fmt.Errorf("failed to create invitation: %w", err)
 	}

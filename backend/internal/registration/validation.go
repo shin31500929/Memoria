@@ -12,12 +12,13 @@ const (
 	// MaxUsernameLength はviewers.usernameの最大文字数（VARCHAR(30)）。
 	MaxUsernameLength = 30
 
-	// 招待コードの文字種。紛らわしい文字（0/O、1/I/L、U）を除いた30文字。
-	invitationAlphabet = "ABCDEFGHJKMNPQRSTVWXYZ23456789"
-	// 招待コードの文字数（区切りを除く）。
-	invitationCodeLength = 16
-	// 招待コードの表示用区切り間隔。
-	invitationGroupSize = 4
+	// 招待コードに使用する英字と数字。読み間違えやすい文字（O/0、I/1/L、U/V）を除く。
+	invitationLetters = "ABCDEFGHJKMNPQRSTWXYZ"
+	invitationDigits  = "23456789"
+	// 招待コードの文字種（英大文字＋数字の29文字）。
+	invitationAlphabet = invitationLetters + invitationDigits
+	// 招待コードの文字数。
+	invitationCodeLength = 8
 )
 
 var (
@@ -51,6 +52,7 @@ func ValidateUsername(username string) error {
 
 // NormalizeInvitationCode は入力された招待コードを正規化する。
 // 前後の空白・区切り文字（ハイフン・空白）を除去し、大文字に揃える。
+// 正規化後は英大文字と数字からなる8文字でなければならない。
 func NormalizeInvitationCode(code string) (string, error) {
 	var b strings.Builder
 	for _, r := range strings.TrimSpace(code) {
@@ -69,29 +71,37 @@ func NormalizeInvitationCode(code string) (string, error) {
 	return b.String(), nil
 }
 
-// GenerateInvitationCode は新しい招待コードを生成する。
-// 戻り値は表示用（XXXX-XXXX-XXXX-XXXX）。約78bitのエントロピーを持つ。
+// GenerateInvitationCode は新しい招待コード（英大文字と数字からなる8文字）を生成する。
+// 英字と数字をそれぞれ1文字以上含む。
 func GenerateInvitationCode() (string, error) {
-	n := len(invitationAlphabet)
+	for {
+		code, err := randomString(invitationAlphabet, invitationCodeLength)
+		if err != nil {
+			return "", err
+		}
+		if strings.ContainsAny(code, invitationLetters) && strings.ContainsAny(code, invitationDigits) {
+			return code, nil
+		}
+	}
+}
+
+// randomString はalphabetから一様にlength文字を選んだ文字列を返す。
+func randomString(alphabet string, length int) (string, error) {
+	n := len(alphabet)
 	// モジュロバイアスを避けるため、alphabetの倍数未満の値のみ使用する。
 	limit := 256 - (256 % n)
 
-	code := make([]byte, 0, invitationCodeLength)
+	out := make([]byte, 0, length)
 	buf := make([]byte, 32)
-	for len(code) < invitationCodeLength {
+	for len(out) < length {
 		if _, err := rand.Read(buf); err != nil {
 			return "", err
 		}
 		for _, v := range buf {
-			if int(v) < limit && len(code) < invitationCodeLength {
-				code = append(code, invitationAlphabet[int(v)%n])
+			if int(v) < limit && len(out) < length {
+				out = append(out, alphabet[int(v)%n])
 			}
 		}
 	}
-
-	groups := make([]string, 0, invitationCodeLength/invitationGroupSize)
-	for i := 0; i < len(code); i += invitationGroupSize {
-		groups = append(groups, string(code[i:i+invitationGroupSize]))
-	}
-	return strings.Join(groups, "-"), nil
+	return string(out), nil
 }

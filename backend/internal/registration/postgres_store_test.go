@@ -54,7 +54,7 @@ func newFixture(t *testing.T) *fixture {
 		pool:        pool,
 		store:       NewPostgresStore(pool),
 		sessionHash: auth.HashToken("session-" + suffix),
-		codeHash:    HashInvitationCode("CODE" + suffix),
+		codeHash:    HashInvitationCode(testSecret, "CODE"+suffix),
 		sub:         "sub-" + suffix,
 		suffix:      suffix,
 	}
