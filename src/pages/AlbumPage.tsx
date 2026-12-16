@@ -6,13 +6,14 @@ import "./AlbumPage.css";
 import { addBouquetPhoto, deleteBouquetPhoto, getAlbum, leaveAlbum } from "../api/albums";
 import { ApiError, errorMessage } from "../api/client";
 import { preparePhoto } from "../api/photo";
-import type { AlbumDetail } from "../api/types";
+import type { AlbumDetail, Message } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import SiteHeader from "../components/SiteHeader";
 import BouquetPage from "../features/bouquet/BouquetPage";
 import { useBouquet } from "../features/bouquet/useBouquet";
 import MemoryPage from "../features/gallery/MemoryPage";
-import MessagePage from "../features/messages/MessagePage";
+import MessageCardsPage, { MESSAGE_CARDS_PER_PAGE } from "../features/messages/MessageCardsPage";
+import MessageDialog from "../features/messages/MessageDialog";
 
 /** 1人が花束に追加できる写真の上限（バックエンドと同じ値）。 */
 const MAX_BOUQUET_PER_VIEWER = 10;
@@ -35,6 +36,8 @@ function AlbumPage() {
   const [uploading, setUploading] = useState(false);
   const [notice, setNotice] = useState("");
   const { viewer } = useAuth();
+  const [openMessage, setOpenMessage] = useState<Message | null>(null);
+  const closeMessage = useCallback(() => setOpenMessage(null), []);
 
   const load = useCallback(async () => {
     try {
@@ -105,7 +108,12 @@ function AlbumPage() {
   const isHost = album.role === "host";
   const firstMemoryPage = 2;
   const firstMessagePage = firstMemoryPage + memories.length;
-  const bouquetPage = firstMessagePage + messages.length;
+  // メッセージは横長のカードにして、1ページに数枚ずつ並べる。
+  const messagePages: Message[][] = [];
+  for (let i = 0; i < messages.length; i += MESSAGE_CARDS_PER_PAGE) {
+    messagePages.push(messages.slice(i, i + MESSAGE_CARDS_PER_PAGE));
+  }
+  const bouquetPage = firstMessagePage + messagePages.length;
   const specialThanksPage = bouquetPage + 1;
   const myPhotoCount = detail.bouquet.filter((p) => p.uploadedBy.id === viewer?.id).length;
 
@@ -211,9 +219,9 @@ function AlbumPage() {
             ))}
 
             {/* 4. Messages */}
-            {messages.map((message, index) => (
-              <div className="album-leaf" key={message.id}>
-                <MessagePage message={message} pageNumber={firstMessagePage + index} />
+            {messagePages.map((page, index) => (
+              <div className="album-leaf" key={page[0].id}>
+                <MessageCardsPage messages={page} pageNumber={firstMessagePage + index} onOpen={setOpenMessage} />
               </div>
             ))}
 
@@ -267,6 +275,8 @@ function AlbumPage() {
             </div>
           </HTMLFlipBook>
         </div>
+
+        {openMessage && <MessageDialog message={openMessage} onClose={closeMessage} />}
 
         {notice && <p className="album-notice">{notice}</p>}
 
