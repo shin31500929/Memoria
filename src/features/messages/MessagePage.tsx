@@ -1,4 +1,4 @@
-import type { Message } from "../../types/message";
+import type { Message } from "../../api/types";
 
 type MessagePageProps = {
   message: Message;
@@ -12,18 +12,16 @@ function MessagePage({ message, pageNumber }: MessagePageProps) {
 
       <span className="section-label">WORDS FROM EVERYONE</span>
 
-      <h2>{message.to}</h2>
+      <h2>{message.recipientName}</h2>
 
       <div className="letter">
-        <span className="letter-recipient">{message.to.toUpperCase()},</span>
+        <span className="letter-recipient">{message.recipientName.toUpperCase()},</span>
 
         <p className="letter-content">{message.content}</p>
 
-        <p className="letter-sign">{message.signature}</p>
+        {message.signature && <p className="letter-sign">{message.signature}</p>}
 
-        <span className="message-sender">
-          FROM {message.from.toUpperCase()}
-        </span>
+        <span className="message-sender">FROM {message.senderName.toUpperCase()}</span>
       </div>
     </div>
   );

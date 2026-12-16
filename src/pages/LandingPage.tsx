@@ -1,22 +1,17 @@
-import "../App.css";
-
-//Propsの型定義
-type LandingPageProps = {
-  onOpenAlbum: (albumId?: string) => void;
-};
+import { useNavigate } from "react-router-dom";
+import { startGoogleLogin } from "../api/client";
+import { useAuth } from "../auth/AuthContext";
+import SiteHeader from "../components/SiteHeader";
 
 //コンポーネントの定義
-function LandingPage({ onOpenAlbum }: LandingPageProps) {
-  //onOpenAlbumプロップスを分割代入
+function LandingPage() {
+  const { status } = useAuth();
+  const navigate = useNavigate();
+  const loggedIn = status === "authenticated";
+
   return (
     <main className="landing">
-      <header className="header">
-        <a href="#" className="brand">
-          memoria<span>.</span>
-        </a>
-
-        <span className="header-caption">A COLLECTION OF MEMORIES</span>
-      </header>
+      <SiteHeader />
 
       <section className="hero">
         <div className="hero-content">
@@ -34,15 +29,31 @@ function LandingPage({ onOpenAlbum }: LandingPageProps) {
             私たちが一緒に過ごした時間を、一冊の本に。
           </p>
 
-          {/* ボタンのイベント処理 */}
+          {/* ログイン済みならプロジェクト一覧へ、未ログインならGoogleログインへ */}
           <button
             type="button"
             className="open-button"
-            onClick={() => onOpenAlbum()}
+            disabled={status === "loading"}
+            onClick={() => (loggedIn ? navigate("/albums") : startGoogleLogin())}
           >
-            <span>アルバムをひらく</span>
+            <span>{loggedIn ? "マイプロジェクトへ" : "Googleではじめる"}</span>
             <span className="arrow">→</span>
           </button>
+
+          <ol className="landing-steps">
+            <li>
+              <strong>つくる</strong>
+              <span>プロジェクトを作成して、写真とメッセージでアルバムを編集</span>
+            </li>
+            <li>
+              <strong>招待する</strong>
+              <span>招待コードを送って、大切な人をアルバムに招待</span>
+            </li>
+            <li>
+              <strong>花束にする</strong>
+              <span>みんなの写真が最後のページで一つの花束に</span>
+            </li>
+          </ol>
         </div>
 
         <div className="hero-visual">

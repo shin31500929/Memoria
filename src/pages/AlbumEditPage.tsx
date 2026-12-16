@@ -1,0 +1,650 @@
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import {
+  createInvitation,
+  createMemory,
+  createMessage,
+  deleteAlbum,
+  deleteMemory,
+  deleteMessage,
+  getAlbum,
+  listInvitations,
+  listMembers,
+  removeMember,
+  reorderMemories,
+  reorderMessages,
+  revokeInvitation,
+  updateAlbum,
+  updateMemory,
+  updateMessage,
+} from "../api/albums";
+import { ApiError, errorMessage } from "../api/client";
+import { preparePhoto } from "../api/photo";
+import type {
+  AlbumDetail,
+  Invitation,
+  IssuedInvitation,
+  Member,
+  Memory,
+  MemoryInput,
+  Message,
+  MessageInput,
+} from "../api/types";
+import SiteHeader from "../components/SiteHeader";
+
+const fieldLabels: Record<string, string> = {
+  title: "タイトル",
+  description: "説明",
+  date: "日付",
+  photoCaption: "写真のキャプション",
+  senderName: "差出人",
+  recipientName: "宛先",
+  content: "本文",
+  signature: "署名",
+};
+
+function describeError(err: unknown): string {
+  if (err instanceof ApiError && err.code === "VALIDATION_ERROR" && err.field) {
+    return `${fieldLabels[err.field] ?? err.field}：${err.message}`;
+  }
+  if (err instanceof ApiError || !(err instanceof Error)) {
+    return errorMessage(err);
+  }
+  return err.message;
+}
+
+function move<T>(list: T[], index: number, delta: number): T[] {
+  const next = [...list];
+  const target = index + delta;
+  if (target < 0 || target >= next.length) return list;
+  [next[index], next[target]] = [next[target], next[index]];
+  return next;
+}
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+// ---- 思い出（写真とテキスト） ----
+
+type MemoryFormProps = {
+  initial?: Memory;
+  submitLabel: string;
+  onSubmit: (input: MemoryInput, photo: Blob | null) => Promise<void>;
+  onCancel?: () => void;
+};
+
+function MemoryForm({ initial, submitLabel, onSubmit, onCancel }: MemoryFormProps) {
+  const [input, setInput] = useState<MemoryInput>({
+    title: initial?.title ?? "",
+    date: initial?.date ?? today(),
+    description: initial?.description ?? "",
+    photoCaption: initial?.photoCaption ?? "",
+  });
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState(initial?.photoUrl ?? "");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError("");
+    if (!initial && !file) {
+      setError("写真を選んでください。");
+      return;
+    }
+    setSaving(true);
+    try {
+      await onSubmit(input, file ? await preparePhoto(file) : null);
+      if (!initial) {
+        setInput({ title: "", date: today(), description: "", photoCaption: "" });
+        setFile(null);
+        setPreview("");
+      }
+    } catch (err) {
+      setError(describeError(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const set = (key: keyof MemoryInput) => (e: { target: { value: string } }) =>
+    setInput((v) => ({ ...v, [key]: e.target.value }));
+
+  return (
+    <form className="form editor-form" onSubmit={submit}>
+      <div className="editor-photo">
+        {preview ? <img src={preview} alt="" /> : <span>写真を選択</span>}
+        <label className="secondary-button small">
+          {preview ? "写真を変更" : "写真を選ぶ"}
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            hidden
+            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+          />
+        </label>
+      </div>
+      <div className="editor-fields">
+        <label className="field">
+          <span>タイトル</span>
+          <input value={input.title} maxLength={100} required onChange={set("title")} />
+        </label>
+        <label className="field">
+          <span>日付</span>
+          <input type="date" value={input.date} required onChange={set("date")} />
+        </label>
+        <label className="field">
+          <span>写真のキャプション（任意）</span>
+          <input value={input.photoCaption} maxLength={200} onChange={set("photoCaption")} />
+        </label>
+        <label className="field">
+          <span>本文（任意）</span>
+          <textarea value={input.description} maxLength={1000} rows={3} onChange={set("description")} />
+        </label>
+        {error && <p className="form-error">{error}</p>}
+        <div className="form-actions">
+          <button type="submit" className="primary-button small" disabled={saving}>
+            {saving ? "保存しています…" : submitLabel}
+          </button>
+          {onCancel && (
+            <button type="button" className="text-button" onClick={onCancel}>
+              キャンセル
+            </button>
+          )}
+        </div>
+      </div>
+    </form>
+  );
+}
+
+// ---- メッセージ ----
+
+type MessageFormProps = {
+  initial?: Message;
+  submitLabel: string;
+  onSubmit: (input: MessageInput) => Promise<void>;
+  onCancel?: () => void;
+};
+
+function MessageForm({ initial, submitLabel, onSubmit, onCancel }: MessageFormProps) {
+  const empty = { senderName: "", recipientName: "", content: "", signature: "" };
+  const [input, setInput] = useState<MessageInput>(initial ?? empty);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setSaving(true);
+    try {
+      await onSubmit(input);
+      if (!initial) setInput(empty);
+    } catch (err) {
+      setError(describeError(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const set = (key: keyof MessageInput) => (e: { target: { value: string } }) =>
+    setInput((v) => ({ ...v, [key]: e.target.value }));
+
+  return (
+    <form className="form" onSubmit={submit}>
+      <div className="field-row">
+        <label className="field">
+          <span>宛先</span>
+          <input value={input.recipientName} maxLength={50} required onChange={set("recipientName")} />
+        </label>
+        <label className="field">
+          <span>差出人</span>
+          <input value={input.senderName} maxLength={50} required onChange={set("senderName")} />
+        </label>
+      </div>
+      <label className="field">
+        <span>本文</span>
+        <textarea value={input.content} maxLength={2000} rows={4} required onChange={set("content")} />
+      </label>
+      <label className="field">
+        <span>署名（任意）</span>
+        <input value={input.signature} maxLength={50} onChange={set("signature")} />
+      </label>
+      {error && <p className="form-error">{error}</p>}
+      <div className="form-actions">
+        <button type="submit" className="primary-button small" disabled={saving}>
+          {saving ? "保存しています…" : submitLabel}
+        </button>
+        {onCancel && (
+          <button type="button" className="text-button" onClick={onCancel}>
+            キャンセル
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+// ---- ページ本体 ----
+
+function AlbumEditPage() {
+  const { albumId = "" } = useParams();
+  const navigate = useNavigate();
+  const [detail, setDetail] = useState<AlbumDetail | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [savingInfo, setSavingInfo] = useState(false);
+
+  const [editingMemory, setEditingMemory] = useState<string | null>(null);
+  const [editingMessage, setEditingMessage] = useState<string | null>(null);
+
+  const [invitations, setInvitations] = useState<Invitation[]>([]);
+  const [issued, setIssued] = useState<IssuedInvitation | null>(null);
+  const [expiresInDays, setExpiresInDays] = useState(7);
+  const [members, setMembers] = useState<Member[]>([]);
+  const [now] = useState(() => Date.now());
+
+  const load = useCallback(async () => {
+    try {
+      const d = await getAlbum(albumId);
+      if (d.album.role !== "host") {
+        navigate(`/albums/${albumId}`, { replace: true });
+        return;
+      }
+      setDetail(d);
+      setTitle(d.album.title);
+      setDescription(d.album.description);
+      const [inv, mem] = await Promise.all([listInvitations(albumId), listMembers(albumId)]);
+      setInvitations(inv);
+      setMembers(mem);
+    } catch (err) {
+      setLoadError(errorMessage(err));
+    }
+  }, [albumId, navigate]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const run = async (action: () => Promise<void>, done?: string) => {
+    setNotice("");
+    try {
+      await action();
+      if (done) setNotice(done);
+    } catch (err) {
+      setNotice(describeError(err));
+    }
+  };
+
+  if (loadError) {
+    return (
+      <main className="app-page">
+        <SiteHeader />
+        <section className="panel narrow">
+          <p className="form-error">{loadError}</p>
+          <Link to="/albums" className="text-button">
+            マイプロジェクトへ戻る
+          </Link>
+        </section>
+      </main>
+    );
+  }
+  if (!detail) {
+    return <div className="page-loading">読み込み中…</div>;
+  }
+
+  const saveInfo = async (e: FormEvent) => {
+    e.preventDefault();
+    setSavingInfo(true);
+    await run(async () => {
+      const album = await updateAlbum(albumId, title.trim(), description.trim());
+      setDetail((d) => (d ? { ...d, album } : d));
+    }, "基本情報を保存しました。");
+    setSavingInfo(false);
+  };
+
+  const setMemories = (memories: Memory[]) => setDetail((d) => (d ? { ...d, memories } : d));
+  const setMessages = (messages: Message[]) => setDetail((d) => (d ? { ...d, messages } : d));
+
+  const moveMemory = (index: number, delta: number) =>
+    run(async () => {
+      const next = move(detail.memories, index, delta);
+      await reorderMemories(albumId, next.map((m) => m.id));
+      setMemories(next);
+    });
+
+  const moveMessage = (index: number, delta: number) =>
+    run(async () => {
+      const next = move(detail.messages, index, delta);
+      await reorderMessages(albumId, next.map((m) => m.id));
+      setMessages(next);
+    });
+
+  const inviteUrl = issued ? `${window.location.origin}/join?code=${issued.code}` : "";
+
+  const copy = (text: string) =>
+    run(async () => {
+      await navigator.clipboard.writeText(text);
+    }, "コピーしました。");
+
+  return (
+    <main className="app-page">
+      <SiteHeader />
+
+      <section className="editor">
+        <div className="editor-heading">
+          <p className="eyebrow">EDIT PROJECT</p>
+          <h1 className="page-title">{detail.album.title}</h1>
+          <div className="album-toolbar">
+            <Link to="/albums" className="text-button">
+              ← マイプロジェクト
+            </Link>
+            <Link to={`/albums/${albumId}`} className="secondary-button small">
+              アルバムを見る
+            </Link>
+          </div>
+          {notice && <p className="album-notice">{notice}</p>}
+        </div>
+
+        {/* 基本情報 */}
+        <form className="panel form" onSubmit={saveInfo}>
+          <h2 className="panel-title">基本情報</h2>
+          <label className="field">
+            <span>タイトル（表紙に表示されます）</span>
+            <input value={title} maxLength={100} required onChange={(e) => setTitle(e.target.value)} />
+          </label>
+          <label className="field">
+            <span>ひとこと（はじめのページに表示されます）</span>
+            <textarea value={description} maxLength={500} rows={3} onChange={(e) => setDescription(e.target.value)} />
+          </label>
+          <div className="form-actions">
+            <button type="submit" className="primary-button small" disabled={savingInfo || !title.trim()}>
+              保存する
+            </button>
+          </div>
+        </form>
+
+        {/* 思い出のページ */}
+        <section className="panel">
+          <h2 className="panel-title">思い出のページ（写真とテキスト）</h2>
+          <ul className="editor-list">
+            {detail.memories.map((memory, index) => (
+              <li key={memory.id} className="editor-item">
+                {editingMemory === memory.id ? (
+                  <MemoryForm
+                    initial={memory}
+                    submitLabel="保存する"
+                    onCancel={() => setEditingMemory(null)}
+                    onSubmit={async (input, photo) => {
+                      const updated = await updateMemory(albumId, memory.id, input, photo);
+                      setMemories(detail.memories.map((m) => (m.id === memory.id ? updated : m)));
+                      setEditingMemory(null);
+                    }}
+                  />
+                ) : (
+                  <div className="editor-summary">
+                    <img src={memory.photoUrl} alt="" loading="lazy" />
+                    <div>
+                      <strong>{memory.title}</strong>
+                      <span className="muted small">{memory.date.replaceAll("-", ".")}</span>
+                    </div>
+                    <div className="editor-item-actions">
+                      <button type="button" className="icon-button" aria-label="上へ" disabled={index === 0} onClick={() => moveMemory(index, -1)}>
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-button"
+                        aria-label="下へ"
+                        disabled={index === detail.memories.length - 1}
+                        onClick={() => moveMemory(index, 1)}
+                      >
+                        ↓
+                      </button>
+                      <button type="button" className="text-button" onClick={() => setEditingMemory(memory.id)}>
+                        編集
+                      </button>
+                      <button
+                        type="button"
+                        className="text-button danger"
+                        onClick={() => {
+                          if (!window.confirm(`「${memory.title}」を削除しますか？`)) return;
+                          void run(async () => {
+                            await deleteMemory(albumId, memory.id);
+                            setMemories(detail.memories.filter((m) => m.id !== memory.id));
+                          });
+                        }}
+                      >
+                        削除
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+          <h3 className="sub-title">ページを追加</h3>
+          <MemoryForm
+            submitLabel="追加する"
+            onSubmit={async (input, photo) => {
+              const created = await createMemory(albumId, input, photo!);
+              setMemories([...detail.memories, created]);
+            }}
+          />
+        </section>
+
+        {/* メッセージ */}
+        <section className="panel">
+          <h2 className="panel-title">メッセージのページ</h2>
+          <ul className="editor-list">
+            {detail.messages.map((message, index) => (
+              <li key={message.id} className="editor-item">
+                {editingMessage === message.id ? (
+                  <MessageForm
+                    initial={message}
+                    submitLabel="保存する"
+                    onCancel={() => setEditingMessage(null)}
+                    onSubmit={async (input) => {
+                      const updated = await updateMessage(albumId, message.id, input);
+                      setMessages(detail.messages.map((m) => (m.id === message.id ? updated : m)));
+                      setEditingMessage(null);
+                    }}
+                  />
+                ) : (
+                  <div className="editor-summary">
+                    <div>
+                      <strong>
+                        {message.recipientName} へ（{message.senderName} より）
+                      </strong>
+                      <span className="muted small clamp">{message.content}</span>
+                    </div>
+                    <div className="editor-item-actions">
+                      <button type="button" className="icon-button" aria-label="上へ" disabled={index === 0} onClick={() => moveMessage(index, -1)}>
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-button"
+                        aria-label="下へ"
+                        disabled={index === detail.messages.length - 1}
+                        onClick={() => moveMessage(index, 1)}
+                      >
+                        ↓
+                      </button>
+                      <button type="button" className="text-button" onClick={() => setEditingMessage(message.id)}>
+                        編集
+                      </button>
+                      <button
+                        type="button"
+                        className="text-button danger"
+                        onClick={() => {
+                          if (!window.confirm("このメッセージを削除しますか？")) return;
+                          void run(async () => {
+                            await deleteMessage(albumId, message.id);
+                            setMessages(detail.messages.filter((m) => m.id !== message.id));
+                          });
+                        }}
+                      >
+                        削除
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+          <h3 className="sub-title">メッセージを追加</h3>
+          <MessageForm
+            submitLabel="追加する"
+            onSubmit={async (input) => {
+              const created = await createMessage(albumId, input);
+              setMessages([...detail.messages, created]);
+            }}
+          />
+        </section>
+
+        {/* 招待コード */}
+        <section className="panel">
+          <h2 className="panel-title">招待コード</h2>
+          <p className="muted small">
+            招待コードを受け取った人は、ビュワーとしてこのプロジェクトに参加できます。コードは発行時にのみ表示されます。
+          </p>
+          <div className="form-actions">
+            <label className="field inline">
+              <span>有効期限</span>
+              <select value={expiresInDays} onChange={(e) => setExpiresInDays(Number(e.target.value))}>
+                <option value={1}>1日</option>
+                <option value={7}>7日</option>
+                <option value={14}>14日</option>
+                <option value={30}>30日</option>
+              </select>
+            </label>
+            <button
+              type="button"
+              className="primary-button small"
+              onClick={() =>
+                run(async () => {
+                  const inv = await createInvitation(albumId, expiresInDays);
+                  setIssued(inv);
+                  setInvitations((list) => [inv, ...list]);
+                })
+              }
+            >
+              招待コードを発行
+            </button>
+          </div>
+          {issued && (
+            <div className="invite-issued">
+              <span className="invite-code">{issued.code}</span>
+              <div className="form-actions">
+                <button type="button" className="secondary-button small" onClick={() => copy(issued.code)}>
+                  コードをコピー
+                </button>
+                <button type="button" className="secondary-button small" onClick={() => copy(inviteUrl)}>
+                  招待リンクをコピー
+                </button>
+              </div>
+              <span className="muted small">
+                {new Date(issued.expiresAt).toLocaleString("ja-JP")} まで有効
+              </span>
+            </div>
+          )}
+          {invitations.length > 0 && (
+            <ul className="simple-list">
+              {invitations.map((inv) => {
+                const expired = new Date(inv.expiresAt).getTime() < now;
+                const state = inv.revokedAt ? "無効" : expired ? "期限切れ" : "有効";
+                return (
+                  <li key={inv.id}>
+                    <span>
+                      {new Date(inv.createdAt).toLocaleDateString("ja-JP")} 発行 ·{" "}
+                      {new Date(inv.expiresAt).toLocaleDateString("ja-JP")} まで
+                    </span>
+                    <span className={`status-badge ${state === "有効" ? "active" : ""}`}>{state}</span>
+                    {state === "有効" && (
+                      <button
+                        type="button"
+                        className="text-button danger"
+                        onClick={() =>
+                          run(async () => {
+                            await revokeInvitation(albumId, inv.id);
+                            setInvitations((list) =>
+                              list.map((i) => (i.id === inv.id ? { ...i, revokedAt: new Date().toISOString() } : i)),
+                            );
+                            if (issued?.id === inv.id) setIssued(null);
+                          }, "招待コードを無効にしました。")
+                        }
+                      >
+                        無効にする
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        {/* 参加者 */}
+        <section className="panel">
+          <h2 className="panel-title">参加者（{members.length}人）</h2>
+          <ul className="simple-list">
+            {members.map((m) => (
+              <li key={m.id}>
+                <span>{m.username}</span>
+                <span className={`role-badge ${m.role}`}>{m.role === "host" ? "ホスト" : "ビュワー"}</span>
+                {m.role === "viewer" && (
+                  <button
+                    type="button"
+                    className="text-button danger"
+                    onClick={() => {
+                      if (!window.confirm(`${m.username} さんをプロジェクトから外しますか？`)) return;
+                      void run(async () => {
+                        await removeMember(albumId, m.id);
+                        setMembers((list) => list.filter((x) => x.id !== m.id));
+                      });
+                    }}
+                  >
+                    外す
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {/* 削除 */}
+        <section className="panel danger-zone">
+          <h2 className="panel-title">プロジェクトの削除</h2>
+          <p className="muted small">
+            写真・メッセージ・花束を含むすべてのデータが削除され、元に戻せません。参加者も閲覧できなくなります。
+          </p>
+          <button
+            type="button"
+            className="danger-button"
+            onClick={() => {
+              const answer = window.prompt(`削除するには、プロジェクト名「${detail.album.title}」を入力してください。`);
+              if (answer !== detail.album.title) return;
+              void run(async () => {
+                await deleteAlbum(albumId);
+                navigate("/albums", { replace: true });
+              });
+            }}
+          >
+            プロジェクトを削除
+          </button>
+        </section>
+      </section>
+    </main>
+  );
+}
+
+export default AlbumEditPage;

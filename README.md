@@ -1,32 +1,53 @@
-# React + TypeScript + Vite
+# Memoria
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+写真とメッセージで「思い出のアルバム」をつくり、招待した人と一緒に見られるWebサービス。
+最後のページでは、参加者みんなが追加した写真が一つの花束になり、画像として保存できる。
 
-Currently, two official plugins are available:
+## できること
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Googleアカウントでログイン
+- **ホスト**（プロジェクトの作成者）
+  - プロジェクトの作成・削除
+  - 思い出のページ（写真とテキスト）・メッセージのページの編集
+  - 招待コード（招待リンク）の発行・無効化、参加者の管理
+- **ビュワー**（招待コードで参加した人）
+  - アルバムの閲覧
+- **ホスト・ビュワー共通**
+  - 最終ページの花束に写真を追加（複数の写真で花束の形を作る）
+  - 花束を画像（PNG）としてダウンロード
 
-## React Compiler
+ロールはプロジェクトごとに決まり、誰でもプロジェクトを作ってホストになれる。
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## 構成
 
-## Expanding the Oxlint configuration
+- フロントエンド: React + TypeScript + Vite（`src/`）
+- バックエンド: Go + Gin + PostgreSQL（`backend/`）
+- 写真: Cloudflare R2（S3互換）またはローカルディスク
+- 設計書: `docs/`（API: `docs/architecture/api-design.md`、デプロイ: `docs/deployment.md`）
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
+## ローカル開発
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+# DB
+cd backend && cp .env.example .env   # 値を設定する（COOKIE_SECURE=false, FRONTEND_URL=http://localhost:5173）
+docker compose up -d
+AUTO_MIGRATE=true go run ./cmd/api   # http://localhost:8080
+
+# フロントエンド（/api は 8080 に転送される）
+npm install
+npm run dev                           # http://localhost:5173
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Google Cloud Consoleのリダイレクト URI に `http://localhost:8080/api/v1/auth/google/callback` を登録しておく。
+
+## テスト
+
+```bash
+npm test && npm run lint && npm run build
+cd backend && go test ./...
+# DBを使うテスト: MEMORIA_TEST_DATABASE_URL にマイグレーション済みのテスト用DBを指定する
+```
+
+## デプロイ
+
+`docs/deployment.md` を参照。リポジトリ直下の `Dockerfile` でフロントエンドとAPIを1つのイメージにまとめる。

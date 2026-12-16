@@ -119,208 +119,108 @@ Googleからの認証結果を受け取る。
 
 ### 4.3 ログインユーザー取得
 
-`GET /auth/me`
-
-認証済みユーザーの情報を取得する。
-
-成功レスポンス例：
+`GET /auth/me`（Access Token必須）
 
 ```json
-{
-  "data": {
-    "viewer": {
-      "id": "viewer-001"
-    }
-  }
-}
+{ "data": { "viewer": { "id": "…", "username": "shin" } } }
 ```
 
 ### 4.4 トークン更新
 
-`POST /auth/refresh`
+`POST /auth/refresh`（`Content-Type: application/json` 必須。CSRF対策）
 
-Refresh Tokenを使用して新しいAccess TokenとRefresh Tokenを発行する。
+Refresh Token（HttpOnly Cookie）をローテーションし、新しいAccess Tokenを返す。
 
-Refresh TokenはHttpOnly Cookieで送信する。
+```json
+{ "data": { "accessToken": "…", "expiresAt": "2026-12-16T05:00:00Z", "viewer": { "id": "…", "username": "shin" } } }
+```
 
-トークンのローテーションと再利用検知を実施する。
+- Access TokenはHS256署名のJWT（有効期限15分）。フロントエンドはメモリにのみ保持する。
+- ローテーション済みのトークンが再送された場合、30秒以内なら複数タブの同時更新とみなして`409 REFRESH_RACED`を返す（クライアントは再試行）。それ以降の再送は再利用とみなし、トークンファミリー全体を失効させて401を返す。
 
 ### 4.5 ログアウト
 
-`POST /auth/logout`
+`POST /auth/logout`（`Content-Type: application/json` 必須）
 
-現在のRefresh Tokenを無効化し、Cookieを削除する。
+Refresh Tokenのファミリーを失効させ、Cookieを削除する。204を返す。
 
 ## 5. 初回登録API
+
+Googleログイン後、未登録のユーザーはユーザー名を登録する。招待コードは任意（誰でも登録してプロジェクトを作成できる）。
 
 ### 5.1 招待コード検証
 
 `POST /registration/verify-invitation`
 
-リクエスト：
-
 ```json
-{
-  "invitationCode": "example-invitation-code"
-}
+{ "invitationCode": "AB23CD45" }
 ```
 
-処理：
-
-1. 登録専用セッションを検証する
-2. 招待コードを検証する
-3. 有効期限と失効状態を確認する
-4. 登録対象のアルバムを特定する
-
-成功レスポンス：
-
-```json
-{
-  "data": {
-    "valid": true,
-    "album": {
-      "id": "album-001",
-      "title": "Our Memories"
-    }
-  }
-}
-```
-
-このAPIでの検証は事前確認であり、登録完了時にも招待コードを再検証する。
+登録前に招待コードを事前確認する。登録完了時にも再検証する。
 
 ### 5.2 初回登録完了
 
 `POST /registration/complete`
 
-リクエスト：
-
 ```json
-{
-  "invitationCode": "AB23CD45",
-  "username": "shin"
-}
+{ "username": "shin", "invitationCode": "AB23CD45" }
 ```
 
-招待コードは英大文字と数字からなる8文字とする（読み間違えやすい O/0・I/1/L・U/V は使用しない）。入力時の小文字・空白・ハイフンは無視する。DBにはサーバーの秘密鍵によるHMAC-SHA256のみを保存する。
-
-`username`は1〜30文字、前後の空白なし、大文字・小文字を区別せず一意とする（`viewers.username`の制約に従う）。
-
-成功時は201を返し、Refresh TokenをHttpOnly Cookieで発行して登録用セッションのCookieを削除する。
-
-成功レスポンス：
+- `invitationCode`は任意。指定した場合は登録と同時にそのプロジェクトへビュワーとして参加する。
+- 招待コードは英大文字と数字からなる8文字（O/0・I/1/L・U/V は使用しない）。小文字・空白・ハイフンは無視する。DBにはHMAC-SHA256のみを保存する。
+- `username`は1〜30文字、前後の空白なし、大文字・小文字を区別せず一意。
+- 成功時は201を返し、Refresh TokenをHttpOnly Cookieで発行して登録用セッションのCookieを削除する。`album`は招待コードを指定しなかった場合`null`。
 
 ```json
-{
-  "data": {
-    "viewer": { "id": "viewer-001", "username": "shin" },
-    "album": { "id": "album-001", "title": "Our Memories" }
-  }
-}
+{ "data": { "viewer": { "id": "…", "username": "shin" }, "album": { "id": "…", "title": "Our Memories" } } }
 ```
 
-処理：
+## 6. プロジェクトAPI
 
-1. 登録専用セッションを検証する
-2. セッションに紐づくProviderとProvider User IDを取得する
-3. 招待コードを再検証する
-4. Viewerを作成する
-5. AuthIdentityを作成する
-6. AlbumViewerを作成する
-7. 登録専用セッションを使用済みにする
-8. 通常の認証セッションを発行する
+画面上の「プロジェクト」はDB・APIでは`album`と呼ぶ。以下はすべてAccess Tokenが必要。
 
-Viewer、AuthIdentity、AlbumViewerの作成は1つのトランザクションで実行する。
+| Method | Endpoint | 権限 | 説明 |
+|---|---|---|---|
+| GET | /albums | ログイン | 参加しているプロジェクト一覧（`role`付き） |
+| POST | /albums | ログイン | プロジェクト作成。作成者がホストになる（1人20件まで） |
+| POST | /albums/join | ログイン | 招待コードで参加（ビュワー）。参加済みなら200、新規参加は201 |
+| GET | /albums/:albumId | 参加者 | 全ページの内容（album・memories・messages・bouquet） |
+| PATCH | /albums/:albumId | ホスト | タイトル・説明の更新 |
+| DELETE | /albums/:albumId | ホスト | プロジェクト削除（写真は削除ジョブで非同期に削除） |
+| DELETE | /albums/:albumId/membership | ビュワー | 退出（ホストは退出不可） |
+| GET | /albums/:albumId/members | ホスト | 参加者一覧 |
+| DELETE | /albums/:albumId/members/:memberId | ホスト | ビュワーを外す |
+| GET | /albums/:albumId/invitations | ホスト | 発行済み招待コード一覧（平文は含まない） |
+| POST | /albums/:albumId/invitations | ホスト | 招待コード発行 `{ "expiresInDays": 7 }`（1〜30日、既定7日）。平文のコードはこのレスポンスでのみ返す |
+| DELETE | /albums/:albumId/invitations/:invitationId | ホスト | 招待コードを無効にする |
 
-## 6. アルバムAPI
+`POST /albums/join`は接続元IP・ユーザーごとに10分間で20回までに制限する。
 
-### 6.1 アルバム一覧取得
+## 7. ページ編集API（ホストのみ）
 
-`GET /albums`
+| Method | Endpoint | 説明 |
+|---|---|---|
+| POST | /albums/:albumId/memories | 思い出のページ追加（multipart: `photo`, `title`, `date`(YYYY-MM-DD), `description`, `photoCaption`） |
+| PATCH | /albums/:albumId/memories/:memoryId | 更新（multipart。`photo`は任意） |
+| DELETE | /albums/:albumId/memories/:memoryId | 削除 |
+| PUT | /albums/:albumId/memories/order | 並び替え `{ "ids": [...] }`（全件を指定） |
+| POST | /albums/:albumId/messages | メッセージ追加（JSON: `senderName`, `recipientName`, `content`, `signature`） |
+| PATCH | /albums/:albumId/messages/:messageId | 更新 |
+| DELETE | /albums/:albumId/messages/:messageId | 削除 |
+| PUT | /albums/:albumId/messages/order | 並び替え |
 
-ログインユーザーが所属するアルバム一覧を取得する。
+## 8. 花束API・写真配信
 
-成功レスポンス：
+| Method | Endpoint | 権限 | 説明 |
+|---|---|---|---|
+| POST | /albums/:albumId/bouquet | 参加者 | 花束に写真を追加（multipart: `photo`。1プロジェクト100枚・1人10枚まで） |
+| DELETE | /albums/:albumId/bouquet/:photoId | 投稿者・ホスト | 花束から写真を外す |
+| GET | /files/{key}?exp=&sig= | 署名付きURL | 写真の配信 |
 
-```json
-{
-  "data": {
-    "albums": [
-      {
-        "id": "album-001",
-        "title": "Our Memories",
-        "description": "一緒に過ごした日々を、もう一度。"
-      }
-    ]
-  }
-}
-```
-
-### 6.2 アルバム詳細取得
-
-`GET /albums/:albumId`
-
-指定されたアルバムの詳細情報を取得する。
-
-対象アルバムへの所属を確認する。
-
-### 6.3 アルバム参加
-
-`POST /albums/join`
-
-既存ユーザーが招待コードを使用して別のアルバムに参加する。
-
-リクエスト：
-
-```json
-{
-  "invitationCode": "example-invitation-code"
-}
-```
-
-処理：
-
-1. ログインユーザーを特定する
-2. 招待コードを検証する
-3. 招待対象のアルバムを特定する
-4. AlbumViewerを作成する
-
-既存のViewer、AuthIdentityは新規作成しない。
-
-## 7. Memory API
-
-### 7.1 Memory一覧取得
-
-`GET /albums/:albumId/memories`
-
-指定されたアルバムのMemory一覧を取得する。
-
-アルバムへの所属を確認する。
-
-### 7.2 Memory詳細取得
-
-`GET /albums/:albumId/memories/:memoryId`
-
-指定されたMemoryの詳細を取得する。
-
-Memoryが指定されたアルバムに所属していることを確認する。
-
-## 8. Message API
-
-### 8.1 Message一覧取得
-
-`GET /albums/:albumId/messages`
-
-指定されたアルバムのMessage一覧を取得する。
-
-アルバムへの所属を確認する。
-
-### 8.2 Message詳細取得
-
-`GET /albums/:albumId/messages/:messageId`
-
-指定されたMessageの詳細を取得する。
-
-Messageが指定されたアルバムに所属していることを確認する。
+- 写真はJPEG・PNG・WebP、10MBまで。形式はContent-Typeではなく内容から判定する。フロントエンドはアップロード前に長辺2048pxのJPEGに縮小する。
+- 写真はR2（S3互換）またはローカルディスクに保存し、バケットは非公開のままAPIサーバー経由で配信する。
+- レスポンスの`photoUrl`は1〜2時間有効な署名付きURL。同一オリジンのため、花束画像の合成（canvas）とダウンロードが可能。
+- 花束の形はフロントエンドで写真の順番から合成する（黄金角でドーム状に配置）。参加者は合成した画像をPNGで保存できる。
 
 ## 9. 認証・認可方針
 
@@ -334,10 +234,10 @@ Messageが指定されたアルバムに所属していることを確認する�
 
 アルバムおよびアルバム配下のリソースにアクセスする場合、AlbumViewerによる所属確認を行う。
 
-MVPでは以下の方針とする。
+ロールはプロジェクトごとに`album_viewers.role`で管理する。
 
-- Host：すべての管理操作を許可
-- Viewer：所属アルバムの閲覧のみ許可
+- Host（プロジェクトの作成者）：プロジェクトの編集・削除、招待コードの発行、参加者の管理
+- Viewer（招待コードで参加）：閲覧と花束への写真の追加
 - Editor：MVPでは未実装
 
 権限のない操作には403を返す。
@@ -374,6 +274,10 @@ MVPでは以下の方針とする。
 | REGISTRATION_SESSION_USED | 401 | 登録用セッション使用済み |
 | USERNAME_TAKEN | 409 | ユーザー名が使用済み |
 | RATE_LIMITED | 429 | リクエスト制限超過 |
+| REFRESH_RACED | 409 | 直前に別のリクエストでトークン更新済み（再試行する） |
+| LIMIT_EXCEEDED | 409 | 件数の上限超過 |
+| HOST_CANNOT_LEAVE | 409 | ホストは退出できない |
+| UNSUPPORTED_PHOTO | 400 / 413 | 写真の形式・サイズが不正 |
 | INTERNAL_ERROR | 500 | サーバー内部エラー |
 
 エラー応答には内部実装情報、SQL、スタックトレース、秘密情報を含めない。
@@ -424,22 +328,20 @@ MVPでは以下の方針とする。
 
 以下はMVP後に実装する。
 
-- Memoryの作成・更新・削除API
-- Messageの作成・更新・削除API
 - Editor権限の付与・剥奪API
 - アルバムの高度な管理API
 - 操作履歴の取得API
 - Appleログイン
 
-## 15. 実装順序
+## 15. 実装状況
 
-1. API共通仕様とエラー形式
-2. Google OAuth認証
-3. 初回登録API
-4. Access Token・Refresh Token管理
-5. アルバム一覧・詳細API
-6. 招待コードによるアルバム参加API
-7. Memory取得API
-8. Message取得API
-9. 認証・認可テスト
-10. セキュリティレビュー
+1. API共通仕様とエラー形式（済）
+2. Google OAuth認証（済）
+3. 初回登録API（済。招待コードは任意に変更）
+4. Access Token・Refresh Token管理（済）
+5. プロジェクト作成・一覧・詳細・削除API（済）
+6. 招待コードの発行・参加API（済）
+7. 思い出・メッセージの編集API（済）
+8. 花束写真API・写真配信（済）
+9. デプロイ構成（Docker・自動マイグレーション）（済）
+10. セキュリティレビュー・本番運用（監視・バックアップ）
