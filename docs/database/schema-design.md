@@ -33,14 +33,14 @@ Memoriaのデータベース設計を定義する。
 
 ## 2. Tables
 
-MVPでは以下の11テーブルを使用する。
+MVPでは以下の12テーブルを使用する（`000002_host_viewer_projects`で花束写真とプロジェクト単位のロールを追加）。
 
 | Table | Description |
 |---|---|
-| viewers | ユーザー情報・システムロール |
+| viewers | ユーザー情報 |
 | auth_identities | 外部認証アカウントとの紐付け |
 | albums | アルバム情報 |
-| album_viewers | ユーザーとアルバムの所属関係 |
+| album_viewers | ユーザーとプロジェクト（アルバム）の所属関係・ロール |
 | album_invitations | アルバム招待コード |
 | memories | 思い出情報 |
 | messages | メッセージ情報 |
@@ -48,18 +48,18 @@ MVPでは以下の11テーブルを使用する。
 | registration_sessions | 初回登録用セッション |
 | oauth_transactions | OAuth一時情報 |
 | r2_deletion_jobs | R2オブジェクト削除ジョブ |
+| bouquet_photos | 花束ページの写真 |
 
 ## 3. Table Definitions
 
 ### 3.1 viewers
 
-ユーザーの基本情報とアプリケーション全体のシステムロールを管理する。
+ユーザーの基本情報を管理する。ホスト/ビュワーはプロジェクトごとのロールとして`album_viewers.role`で管理する（`system_role`は000002で廃止）。
 
 | Column | Type | Constraint | Description |
 |---|---|---|---|
 | id | UUID | PK, DEFAULT gen_random_uuid() | ユーザーID |
 | username | VARCHAR(30) | NOT NULL | ユーザー名 |
-| system_role | VARCHAR(20) | NOT NULL, DEFAULT 'viewer' | host / viewer |
 | created_at | TIMESTAMPTZ | NOT NULL, DEFAULT CURRENT_TIMESTAMP | 作成日時 |
 | updated_at | TIMESTAMPTZ | NOT NULL, DEFAULT CURRENT_TIMESTAMP | 更新日時 |
 
@@ -70,9 +70,7 @@ MVPでは以下の11テーブルを使用する。
 - usernameは空文字・空白のみを許可しない。
 - usernameの最大文字数は30文字とする。
 - usernameの前後に空白を含めない。
-- system_roleは`host`または`viewer`のみ許可する。
-- 新規登録時のデフォルトロールは`viewer`とする。
-- Host権限はサーバー側でのみ管理する。
+- ロールはサーバー側（album_viewers.role）でのみ管理する。
 
 実装上の制約:
 
@@ -103,12 +101,11 @@ MVPでは以下の11テーブルを使用する。
 
 ### 3.3 albums
 
-アルバムの基本情報を管理する。
+プロジェクト（画面上の呼び名。DB上はalbums）の基本情報を管理する。誰でも作成でき、作成者がホストになる。
 
 | Column | Type | Constraint | Description |
 |---|---|---|---|
 | id | UUID | PK, DEFAULT gen_random_uuid() | アルバムID |
-| code | VARCHAR(50) | UNIQUE, NOT NULL | アルバム識別コード |
 | title | VARCHAR(255) | NOT NULL | アルバム名 |
 | description | TEXT | NOT NULL | アルバム説明 |
 | created_at | TIMESTAMPTZ | NOT NULL, DEFAULT CURRENT_TIMESTAMP | 作成日時 |
@@ -116,8 +113,7 @@ MVPでは以下の11テーブルを使用する。
 
 方針:
 
-- `code`はアルバム識別用のコードとする。
-- 参加用招待コードとは別に管理する。
+- `code`（運営による手動発行用の識別コード）は000002で廃止した。
 - Album削除時は関連する所属・招待・Memory・MessageをCASCADE削除する。
 
 ### 3.4 album_viewers
@@ -129,11 +125,15 @@ ViewerとAlbumの所属関係を管理する。
 | id | UUID | PK, DEFAULT gen_random_uuid() | 所属ID |
 | album_id | UUID | FK, NOT NULL | アルバムID |
 | viewer_id | UUID | FK, NOT NULL | ユーザーID |
+| role | VARCHAR(20) | NOT NULL, DEFAULT 'viewer' | host / viewer |
 | joined_at | TIMESTAMPTZ | NOT NULL, DEFAULT CURRENT_TIMESTAMP | 参加日時 |
 
 制約:
 
 - UNIQUE(album_id, viewer_id)
+- roleは`host`または`viewer`のみ許可する。
+- 1つのプロジェクトのホストは1人（`album_viewers_album_host_uidx`：role = 'host' の部分一意インデックス）。
+- プロジェクト作成時に作成者を`host`、招待コードで参加したユーザーを`viewer`として登録する。
 - album_idは`albums.id`を参照する。
 - viewer_idは`viewers.id`を参照する。
 - AlbumまたはViewer削除時はCASCADE削除する。
@@ -329,6 +329,29 @@ Cloudflare R2上のオブジェクト削除処理を管理するOutboxテーブ�
 - 実際の待機時間にはランダムな揺らぎ（jitter）を加える。
 - 最大試行回数は10回とする。
 
+### 3.12 bouquet_photos
+
+最終ページの花束を構成する写真。ホスト・ビュワーともに追加できる。
+
+| Column | Type | Constraint | Description |
+|---|---|---|---|
+| id | UUID | PK, DEFAULT gen_random_uuid() | 写真ID |
+| album_id | UUID | FK, NOT NULL | アルバムID |
+| viewer_id | UUID | FK, NOT NULL | 投稿したユーザー |
+| photo_key | TEXT | UNIQUE, NOT NULL | R2オブジェクトキー |
+| created_at | TIMESTAMPTZ | NOT NULL, DEFAULT CURRENT_TIMESTAMP | 投稿日時 |
+
+方針:
+
+- 花束の形（配置）はクライアントで写真の順番から決定し、DBには保存しない。
+- 上限：1プロジェクト100枚、1人10枚（Backendで検証）。
+- 削除できるのは投稿者本人とホスト。削除時・Album削除時はR2削除ジョブを登録する。
+
+その他の追加カラム（000002）:
+
+- `album_invitations.created_by`：招待コードを発行したホスト（ON DELETE SET NULL）。
+- `refresh_tokens.rotated_at`：ローテーション日時。直後（30秒以内）の旧トークン再送は複数タブの同時更新とみなし、再利用検知の対象外とする。
+
 ## 4. Index Design
 
 | Table | Index | Purpose |
@@ -426,24 +449,28 @@ R2削除ジョブは処理履歴として保持し、完了済みジョブも原
 
 ## 7. Authorization
 
-MVPの権限は以下とする。
+ロールはプロジェクトごとに決まる（あるプロジェクトのホストが、別のプロジェクトではビュワーになりうる）。
 
-| Resource | Operation | Host | Viewer |
+| Resource | Operation | Host（そのプロジェクトの作成者） | Viewer（招待コードで参加） |
 |---|---|---|---|
-| Album | Read | Allow | Joined albums only |
-| Album | Create | Allow | Deny |
+| Album | Read | Allow | Allow |
+| Album | Create | 誰でも作成可（作成者がHost） | 誰でも作成可（作成者がHost） |
 | Album | Update | Allow | Deny |
 | Album | Delete | Allow | Deny |
-| Memory | Read | Allow | Joined albums only |
+| Memory | Read | Allow | Allow |
 | Memory | Create | Allow | Deny |
 | Memory | Update | Allow | Deny |
 | Memory | Delete | Allow | Deny |
-| Message | Read | Allow | Joined albums only |
+| Message | Read | Allow | Allow |
 | Message | Create | Allow | Deny |
 | Message | Update | Allow | Deny |
 | Message | Delete | Allow | Deny |
 | AlbumViewer | Manage | Allow | Deny |
 | AlbumInvitation | Manage | Allow | Deny |
+| BouquetPhoto | Create | Allow | Allow |
+| BouquetPhoto | Delete | Allow | 自分の写真のみ |
+
+未参加のユーザーには、プロジェクトの存在を開示しない（404）。
 
 - Editor権限はMVP後に実装する。
 - 認可判定は必ずBackendで実施する。

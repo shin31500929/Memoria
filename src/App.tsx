@@ -1,33 +1,47 @@
-import { useState } from "react";
-import LandingPage from "./pages/LandingPage";
+import { Navigate, Route, Routes } from "react-router-dom";
+import RequireLogin from "./components/RequireLogin";
+import AlbumEditPage from "./pages/AlbumEditPage";
 import AlbumPage from "./pages/AlbumPage";
-import { albums } from "./data";
-
-type CurrentPage = "landing" | "album";
+import AlbumsPage from "./pages/AlbumsPage";
+import JoinPage from "./pages/JoinPage";
+import LandingPage from "./pages/LandingPage";
+import LoginPage from "./pages/LoginPage";
+import RegisterPage from "./pages/RegisterPage";
 
 function App() {
-  //useStateによる状態管理
-  const [currentPage, setCurrentPage] = useState<CurrentPage>("landing");
-  const [selectedAlbumId, setSelectedAlbumId] = useState<string>(
-    albums[0]?.id ?? "",
-  );
-
-  const handleOpenAlbum = (albumId?: string) => {
-    setSelectedAlbumId(albumId ?? albums[0]?.id ?? "");
-    setCurrentPage("album");
-  };
-
-  //条件分岐
-  if (currentPage === "album") {
-    return (
-      <AlbumPage
-        albumId={selectedAlbumId}
-        onBack={() => setCurrentPage("landing")}
+  return (
+    <Routes>
+      <Route path="/" element={<LandingPage />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+      <Route path="/join" element={<JoinPage />} />
+      <Route
+        path="/albums"
+        element={
+          <RequireLogin>
+            <AlbumsPage />
+          </RequireLogin>
+        }
       />
-    );
-  }
-  //LandingPageの表示
-  return <LandingPage onOpenAlbum={handleOpenAlbum} />;
+      <Route
+        path="/albums/:albumId"
+        element={
+          <RequireLogin>
+            <AlbumPage />
+          </RequireLogin>
+        }
+      />
+      <Route
+        path="/albums/:albumId/edit"
+        element={
+          <RequireLogin>
+            <AlbumEditPage />
+          </RequireLogin>
+        }
+      />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
 }
 
 export default App;

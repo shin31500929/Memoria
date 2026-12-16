@@ -21,15 +21,17 @@ Memoriaでは、以下のロールを想定する。
 
 | ロール | 説明 |
 |---|---|
-| Host | アプリケーションの管理者。アルバムの管理・編集を行う |
-| Viewer | アルバムに参加し、コンテンツを閲覧するユーザー |
+| Host | プロジェクト（アルバム）の作成者。編集・削除・招待コードの発行・参加者の管理を行う |
+| Viewer | 招待コードでプロジェクトに参加し、閲覧と花束への写真の追加を行うユーザー |
 | Editor | 特定のアルバムに対して編集権限を持つユーザー |
 
 ### 2.2 MVPでの権限
 
-MVPでは、Hostのみが編集操作を実行できる。
+ロールはアプリ全体ではなくプロジェクトごとに決まる（`album_viewers.role`）。
+Googleでログインしたユーザーは誰でもプロジェクトを作成でき、作成したプロジェクトのHostになる。
+同じユーザーが、別のプロジェクトにはViewerとして参加できる。
 
-一般ユーザーはViewerとしてアルバムに参加し、閲覧のみを行う。
+Hostのみが編集操作を実行できる。Viewerは閲覧と、最終ページの花束への写真の追加・自分の写真の削除ができる。
 
 Editor権限の付与・変更機能はMVP後に実装する。
 
@@ -69,21 +71,20 @@ Editorは、権限を付与されたアルバムに限って編集操作を実�
 
 ### 4.1 MVP
 
+「Host」「Viewer」は対象プロジェクトでのロール。未参加のユーザーはすべて拒否（存在も開示しない）。
+
 | リソース | 操作 | Host | Viewer |
 |---|---|---|---|
-| Album | Read | 許可 | 所属アルバムのみ許可 |
-| Album | Create | 許可 | 拒否 |
-| Album | Update | 許可 | 拒否 |
-| Album | Delete | 許可 | 拒否 |
-| Memory | Read | 許可 | 所属アルバムのみ許可 |
-| Memory | Create | 許可 | 拒否 |
-| Memory | Update | 許可 | 拒否 |
-| Memory | Delete | 許可 | 拒否 |
-| Message | Read | 許可 | 所属アルバムのみ許可 |
-| Message | Create | 許可 | 拒否 |
-| Message | Update | 許可 | 拒否 |
-| Message | Delete | 許可 | 拒否 |
-| AlbumViewer | Manage | 許可 | 拒否 |
+| Album | Read | 許可 | 許可 |
+| Album | Create | ログインユーザーは誰でも可（作成者がHost） | 同左 |
+| Album | Update / Delete | 許可 | 拒否 |
+| Memory | Read | 許可 | 許可 |
+| Memory | Create / Update / Delete | 許可 | 拒否 |
+| Message | Read | 許可 | 許可 |
+| Message | Create / Update / Delete | 許可 | 拒否 |
+| BouquetPhoto | Read / Create | 許可 | 許可 |
+| BouquetPhoto | Delete | 許可 | 自分の写真のみ |
+| AlbumViewer | Manage | 許可（ビュワーを外す） | 自分の退出のみ |
 | AlbumInvitation | Manage | 許可 | 拒否 |
 
 ### 4.2 MVP後
@@ -150,11 +151,10 @@ MemoryやMessageなどのデータにアクセスする場合は、そのデー�
 
 ### 6.2 Hostの管理
 
-Hostはアプリケーション全体に対する管理権限を持つ。
+Hostはプロジェクトごとの権限で、`album_viewers.role = 'host'`として管理する（1プロジェクトに1人）。
 
-Hostの権限は、クライアントから送信された値ではなく、サーバー側で管理された信頼できる情報に基づいて判定する。
-
-実装時には、データベース上でユーザーのシステムロールを管理する方法を採用する。
+Hostの権限は、クライアントから送信された値ではなく、サーバー側で管理された情報に基づいて判定する。
+書き込み操作では、対象プロジェクトの行をロックしてからロールを確認する。
 
 ### 6.3 Editorの管理（MVP後）
 

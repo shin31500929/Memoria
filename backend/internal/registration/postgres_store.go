@@ -92,17 +92,21 @@ func (s *PostgresStore) Complete(ctx context.Context, p CompleteParams) (Complet
 		return CompleteResult{}, err
 	}
 
-	// 2. 招待コードを再検証する。失効処理と競合しないよう共有ロックを取得する。
-	invitation, err := findInvitation(ctx, tx, p.InvitationCodeHash, "FOR SHARE OF i")
-	if err != nil {
-		return CompleteResult{}, err
-	}
-	if err := CheckInvitation(invitation, p.Now); err != nil {
-		return CompleteResult{}, err
+	// 2. 招待コードが指定された場合は再検証する。失効処理と競合しないよう共有ロックを取得する。
+	var result CompleteResult
+	if p.InvitationCodeHash != "" {
+		invitation, err := findInvitation(ctx, tx, p.InvitationCodeHash, "FOR SHARE OF i")
+		if err != nil {
+			return CompleteResult{}, err
+		}
+		if err := CheckInvitation(invitation, p.Now); err != nil {
+			return CompleteResult{}, err
+		}
+		album := invitation.Album
+		result.Album = &album
 	}
 
 	// 3. Viewerを作成する。
-	result := CompleteResult{Album: invitation.Album}
 	err = tx.QueryRow(ctx, `
 		INSERT INTO viewers (username) VALUES ($1)
 		RETURNING id::text, username`,
@@ -121,12 +125,14 @@ func (s *PostgresStore) Complete(ctx context.Context, p CompleteParams) (Complet
 		return CompleteResult{}, mapConstraintError(err, "failed to create auth identity")
 	}
 
-	// 5. AlbumViewerを作成する。
-	if _, err := tx.Exec(ctx, `
-		INSERT INTO album_viewers (album_id, viewer_id) VALUES ($1, $2)`,
-		invitation.Album.ID, result.Viewer.ID,
-	); err != nil {
-		return CompleteResult{}, fmt.Errorf("failed to create album viewer: %w", err)
+	// 5. 招待コードが指定された場合はビュワーとしてAlbumViewerを作成する。
+	if result.Album != nil {
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO album_viewers (album_id, viewer_id, role) VALUES ($1, $2, 'viewer')`,
+			result.Album.ID, result.Viewer.ID,
+		); err != nil {
+			return CompleteResult{}, fmt.Errorf("failed to create album viewer: %w", err)
+		}
 	}
 
 	// 6. 登録用セッションを使用済みにする。

@@ -1,0 +1,148 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { createAlbum, joinAlbum, listAlbums } from "../api/albums";
+import { errorMessage } from "../api/client";
+import type { Album } from "../api/types";
+import { pendingInvite } from "../auth/AuthContext";
+import SiteHeader from "../components/SiteHeader";
+
+/** ログイン後のトップ：参加しているプロジェクトの一覧・作成・参加。 */
+function AlbumsPage() {
+  const navigate = useNavigate();
+  const [albums, setAlbums] = useState<Album[] | null>(null);
+  const [loadError, setLoadError] = useState("");
+
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [createError, setCreateError] = useState("");
+  const [creating, setCreating] = useState(false);
+
+  const [code, setCode] = useState("");
+  const [joinError, setJoinError] = useState("");
+  const [joining, setJoining] = useState(false);
+
+  useEffect(() => {
+    // ログイン前に招待リンクを開いていた場合は参加画面へ戻る。
+    const invite = pendingInvite.get();
+    if (invite) {
+      navigate(`/join?code=${encodeURIComponent(invite)}`, { replace: true });
+      return;
+    }
+    listAlbums()
+      .then(setAlbums)
+      .catch((err) => setLoadError(errorMessage(err)));
+  }, [navigate]);
+
+  const create = async (e: FormEvent) => {
+    e.preventDefault();
+    setCreateError("");
+    setCreating(true);
+    try {
+      const album = await createAlbum(title.trim(), description.trim());
+      navigate(`/albums/${album.id}/edit`);
+    } catch (err) {
+      setCreateError(errorMessage(err));
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const join = async (e: FormEvent) => {
+    e.preventDefault();
+    setJoinError("");
+    setJoining(true);
+    try {
+      const result = await joinAlbum(code.trim());
+      navigate(`/albums/${result.album.id}`);
+    } catch (err) {
+      setJoinError(errorMessage(err));
+    } finally {
+      setJoining(false);
+    }
+  };
+
+  return (
+    <main className="app-page">
+      <SiteHeader />
+
+      <section className="dashboard">
+        <div className="dashboard-main">
+          <p className="eyebrow">MY PROJECTS</p>
+          <h1 className="page-title">マイプロジェクト</h1>
+
+          {loadError && <p className="form-error">{loadError}</p>}
+          {albums === null && !loadError && <p className="muted">読み込み中…</p>}
+          {albums?.length === 0 && (
+            <p className="muted empty-state">
+              まだプロジェクトがありません。新しく作成するか、招待コードで参加しましょう。
+            </p>
+          )}
+
+          <ul className="album-list">
+            {albums?.map((album) => (
+              <li key={album.id} className="album-card">
+                <Link to={`/albums/${album.id}`} className="album-card-link">
+                  <span className={`role-badge ${album.role}`}>{album.role === "host" ? "ホスト" : "ビュワー"}</span>
+                  <h2>{album.title}</h2>
+                  {album.description && <p>{album.description}</p>}
+                  <span className="album-card-meta">
+                    {album.hostName} さんのプロジェクト · {album.memberCount}人が参加
+                  </span>
+                </Link>
+                {album.role === "host" && (
+                  <Link to={`/albums/${album.id}/edit`} className="text-button">
+                    編集する
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <aside className="dashboard-side">
+          <form className="panel form" onSubmit={create}>
+            <h2 className="panel-title">新しいプロジェクトを作成</h2>
+            <p className="muted small">作成したプロジェクトでは、あなたがホストになります。</p>
+            <label className="field">
+              <span>タイトル</span>
+              <input value={title} maxLength={100} required onChange={(e) => setTitle(e.target.value)} />
+            </label>
+            <label className="field">
+              <span>ひとこと（任意）</span>
+              <textarea
+                value={description}
+                maxLength={500}
+                rows={3}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+            </label>
+            {createError && <p className="form-error">{createError}</p>}
+            <button type="submit" className="primary-button" disabled={creating || !title.trim()}>
+              {creating ? "作成しています…" : "作成する"}
+            </button>
+          </form>
+
+          <form className="panel form" onSubmit={join}>
+            <h2 className="panel-title">招待コードで参加</h2>
+            <label className="field">
+              <span>招待コード</span>
+              <input
+                value={code}
+                placeholder="例：AB23CD45"
+                autoComplete="off"
+                required
+                onChange={(e) => setCode(e.target.value)}
+              />
+            </label>
+            {joinError && <p className="form-error">{joinError}</p>}
+            <button type="submit" className="secondary-button" disabled={joining || !code.trim()}>
+              {joining ? "確認しています…" : "参加する"}
+            </button>
+          </form>
+        </aside>
+      </section>
+    </main>
+  );
+}
+
+export default AlbumsPage;

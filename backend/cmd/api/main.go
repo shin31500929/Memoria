@@ -12,11 +12,14 @@ import (
 	"time"
 
 	"github.com/joho/godotenv"
+	"github.com/shin31500929/Memoria/backend/internal/album"
 	"github.com/shin31500929/Memoria/backend/internal/auth"
 	"github.com/shin31500929/Memoria/backend/internal/database"
 	"github.com/shin31500929/Memoria/backend/internal/ratelimit"
 	"github.com/shin31500929/Memoria/backend/internal/registration"
 	"github.com/shin31500929/Memoria/backend/internal/router"
+	"github.com/shin31500929/Memoria/backend/internal/storage"
+	"github.com/shin31500929/Memoria/backend/migrations"
 )
 
 func main() {
@@ -43,6 +46,14 @@ func run() error {
 	cfg, err := database.LoadConfigFromEnv()
 	if err != nil {
 		return fmt.Errorf("failed to load database config: %w", err)
+	}
+
+	// AUTO_MIGRATE=trueの場合、起動時にマイグレーションを適用する。
+	if os.Getenv("AUTO_MIGRATE") == "true" {
+		if err := database.Migrate(cfg, migrations.FS); err != nil {
+			return err
+		}
+		log.Println("Database migrations are up to date")
 	}
 
 	// DB接続プールを生成する。
@@ -72,8 +83,29 @@ func run() error {
 		return fmt.Errorf("failed to load invitation config: %w", err)
 	}
 
+	accessTokenSecret, err := auth.LoadAccessTokenSecretFromEnv()
+	if err != nil {
+		return fmt.Errorf("failed to load access token config: %w", err)
+	}
+	sessionService := auth.NewSessionService(auth.NewPostgresStore(pool), auth.NewTokenIssuer(accessTokenSecret))
+
+	// 写真の保存先（STORAGE_DRIVER=local または s3）。
+	photoStorage, err := storage.NewFromEnv(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to initialize storage: %w", err)
+	}
+	albumService := album.NewService(pool, photoStorage, album.NewURLSigner(accessTokenSecret), invitationSecret)
+
+	// 削除した写真をストレージから非同期に削除する。
+	go album.NewDeletionWorker(pool, photoStorage).Run(ctx, time.Minute)
+
 	// Gin Routerを生成する。
 	r := router.New(router.Dependencies{
+		SessionService: sessionService,
+		AlbumService:   albumService,
+		// 招待コードによる参加は接続元IP・ユーザーごとに10分間で20回までに制限する。
+		JoinLimiter:         ratelimit.New(20, 10*time.Minute),
+		StaticDir:           os.Getenv("STATIC_DIR"),
 		DB:                  pool,
 		AuthService:         authService,
 		RegistrationService: registration.NewService(registration.NewPostgresStore(pool), invitationSecret),
@@ -84,6 +116,10 @@ func run() error {
 	})
 
 	port := os.Getenv("APP_PORT")
+	if port == "" {
+		// Cloud Run・Render・Fly.ioなどはPORTで待ち受けポートを指定する。
+		port = os.Getenv("PORT")
+	}
 	if port == "" {
 		port = "8080"
 	}

@@ -28,8 +28,8 @@ const (
 	codeInternalError              = "INTERNAL_ERROR"
 )
 
-// maxJSONBodyBytes は登録APIのリクエストボディの上限。
-const maxJSONBodyBytes = 4 << 10
+// maxJSONBodyBytes はJSONリクエストボディの上限。
+const maxJSONBodyBytes = 32 << 10
 
 // RegistrationService はハンドラーが利用する登録処理。
 type RegistrationService interface {

@@ -19,6 +19,8 @@ func LoadConfigFromEnv() (Config, error) {
 	}
 
 	cfg := Config{
+		URL:      os.Getenv("DATABASE_URL"),
+		SSLMode:  os.Getenv("POSTGRES_SSLMODE"),
 		Host:     getEnv("POSTGRES_HOST", "localhost"),
 		Port:     getEnv("POSTGRES_PORT", "5433"),
 		User:     os.Getenv("POSTGRES_USER"),
