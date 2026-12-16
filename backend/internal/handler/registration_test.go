@@ -98,7 +98,7 @@ func TestCompleteRegistrationSuccess(t *testing.T) {
 	service := &fakeRegistrationService{complete: registration.CompleteResultWithToken{
 		CompleteResult: registration.CompleteResult{
 			Viewer: registration.Viewer{ID: "viewer-id", Username: "shin"},
-			Album:  registration.Album{ID: "album-id", Title: "Our Memories"},
+			Album:  &registration.Album{ID: "album-id", Title: "Our Memories"},
 		},
 		RefreshToken:          "new-refresh-token",
 		RefreshTokenExpiresAt: time.Now().Add(30 * 24 * time.Hour),
@@ -164,7 +164,7 @@ func TestRegistrationRequestValidation(t *testing.T) {
 		{
 			name: "too large body",
 			req: func() *http.Request {
-				return registrationRequest("verify-invitation", `{"invitationCode":"`+strings.Repeat("A", 10000)+`"}`, true)
+				return registrationRequest("verify-invitation", `{"invitationCode":"`+strings.Repeat("A", 40000)+`"}`, true)
 			},
 			wantStatus: http.StatusBadRequest, wantCode: "VALIDATION_ERROR",
 		},

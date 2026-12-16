@@ -122,7 +122,7 @@ func TestCompletePassesHashedValuesToStore(t *testing.T) {
 	store := newValidFakeStore(now)
 	store.completeResult = CompleteResult{
 		Viewer: Viewer{ID: "viewer-id", Username: "shin"},
-		Album:  Album{ID: "album-id", Title: "Our Memories"},
+		Album:  &Album{ID: "album-id", Title: "Our Memories"},
 	}
 
 	result, err := newTestService(store, now).Complete(context.Background(), testSessionToken, testInvitationCode, "shin")

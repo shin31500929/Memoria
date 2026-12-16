@@ -13,6 +13,13 @@ import (
 
 // Config はPostgreSQLへの接続設定を保持する。
 type Config struct {
+	// URL は接続文字列（DATABASE_URL）。指定した場合は他の接続項目より優先する。
+	// マネージドDB（Neon・Supabaseなど）ではsslmode=requireなどを含めて指定する。
+	URL string
+
+	// SSLMode はURLを指定しない場合のsslmode（既定: disable）。
+	SSLMode string
+
 	Host     string
 	Port     string
 	User     string
@@ -25,6 +32,15 @@ type Config struct {
 
 // Validate は接続設定を検証する。
 func (c Config) Validate() error {
+	if c.URL != "" {
+		if c.MaxConns <= 0 {
+			return fmt.Errorf("max connections must be greater than 0")
+		}
+		if c.MinConns < 0 || c.MinConns > c.MaxConns {
+			return fmt.Errorf("min connections must be between 0 and max connections")
+		}
+		return nil
+	}
 	if c.Host == "" {
 		return fmt.Errorf("database host is required")
 	}
@@ -57,7 +73,7 @@ func connectionURL(cfg Config) *url.URL {
 		Host:     net.JoinHostPort(cfg.Host, cfg.Port),
 		User:     url.UserPassword(cfg.User, cfg.Password),
 		Path:     "/" + cfg.Database,
-		RawQuery: "sslmode=disable",
+		RawQuery: "sslmode=" + sslMode(cfg.SSLMode),
 	}
 }
 
@@ -68,7 +84,11 @@ func NewPool(ctx context.Context, cfg Config) (*pgxpool.Pool, error) {
 	}
 
 	// 接続文字列を安全に構築する。
-	poolConfig, err := pgxpool.ParseConfig(connectionURL(cfg).String())
+	dsn := cfg.URL
+	if dsn == "" {
+		dsn = connectionURL(cfg).String()
+	}
+	poolConfig, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse database config: %w", err)
 	}
@@ -93,4 +113,11 @@ func NewPool(ctx context.Context, cfg Config) (*pgxpool.Pool, error) {
 	}
 
 	return pool, nil
+}
+
+func sslMode(mode string) string {
+	if mode == "" {
+		return "disable"
+	}
+	return mode
 }

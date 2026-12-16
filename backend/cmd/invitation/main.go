@@ -1,8 +1,8 @@
-// invitation はアルバムの招待コードを発行するコマンド。
+// invitation はプロジェクトの招待コードを運営側で発行するコマンド（通常はホストが画面から発行する）。
 //
 // 使い方:
 //
-//	go run ./cmd/invitation -album <albums.code> [-ttl 720h]
+//	go run ./cmd/invitation -album <albums.id> [-ttl 720h]
 //
 // 発行した招待コードは平文で一度だけ表示される。DBにはハッシュのみを保存する。
 package main
@@ -23,17 +23,17 @@ import (
 )
 
 func main() {
-	albumCode := flag.String("album", "", "招待先アルバムのコード（albums.code）")
+	albumID := flag.String("album", "", "招待先プロジェクトのID（albums.id）")
 	ttl := flag.Duration("ttl", 30*24*time.Hour, "招待コードの有効期間（例: 72h）")
 	flag.Parse()
 
-	if err := run(*albumCode, *ttl); err != nil {
+	if err := run(*albumID, *ttl); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func run(albumCode string, ttl time.Duration) error {
-	if albumCode == "" {
+func run(albumID string, ttl time.Duration) error {
+	if albumID == "" {
 		return errors.New("-album is required")
 	}
 	if ttl <= 0 {
@@ -63,11 +63,11 @@ func run(albumCode string, ttl time.Duration) error {
 	}
 	defer pool.Close()
 
-	var albumID, albumTitle string
-	err = pool.QueryRow(ctx, `SELECT id::text, title FROM albums WHERE code = $1`, albumCode).
-		Scan(&albumID, &albumTitle)
+	var albumTitle string
+	err = pool.QueryRow(ctx, `SELECT title FROM albums WHERE id::text = $1`, albumID).
+		Scan(&albumTitle)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return fmt.Errorf("album %q not found", albumCode)
+		return fmt.Errorf("album %q not found", albumID)
 	}
 	if err != nil {
 		return fmt.Errorf("failed to find album: %w", err)

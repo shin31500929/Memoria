@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/shin31500929/Memoria/backend/internal/album"
 	"github.com/shin31500929/Memoria/backend/internal/handler"
 )
 
@@ -20,6 +21,15 @@ type Dependencies struct {
 	FrontendURL         string
 	// CookieSecure はCookieにSecure属性を付与するかどうか。
 	CookieSecure bool
+
+	// SessionService はAccess Token・Refresh Tokenの管理。
+	SessionService handler.SessionService
+	// AlbumService はプロジェクト関連の処理。
+	AlbumService *album.Service
+	// JoinLimiter は招待コードによる参加APIのレート制限。
+	JoinLimiter handler.RateLimiter
+	// StaticDir はビルド済みフロントエンド（dist）のディレクトリ。空の場合は配信しない。
+	StaticDir string
 }
 
 func New(deps Dependencies) *gin.Engine {
@@ -28,6 +38,9 @@ func New(deps Dependencies) *gin.Engine {
 	//ミドルウェアの登録
 	r.Use(gin.LoggerWithFormatter(logFormatter)) //HTTPリクエストの情報を出力
 	r.Use(gin.Recovery())                        //panicが発生した場合に、プログラム全体が以上終了することを防ぐ
+	r.Use(securityHeaders)
+	// 写真のアップロード以外のmultipartはメモリに展開しすぎないようにする。
+	r.MaxMultipartMemory = 12 << 20
 
 	// X-Forwarded-Forを信用しない。リバースプロキシ配下で動かす場合は、
 	// そのプロキシのみをSetTrustedProxiesで指定すること（レート制限のIP判定に影響する）。
@@ -48,6 +61,22 @@ func New(deps Dependencies) *gin.Engine {
 	registrationGroup.POST("/verify-invitation", registrationHandler.VerifyInvitation)
 	registrationGroup.POST("/complete", registrationHandler.Complete)
 
+	sessionHandler := handler.NewSessionHandler(deps.SessionService, deps.CookieSecure)
+	authGroup.POST("/refresh", sessionHandler.Refresh)
+	authGroup.POST("/logout", sessionHandler.Logout)
+
+	albumHandler := handler.NewAlbumHandler(deps.AlbumService, deps.JoinLimiter)
+	// 写真は署名付きURLで認可するため、Access Tokenを要求しない。
+	api.GET("/files/*key", albumHandler.ServeFile)
+
+	protected := api.Group("", sessionHandler.RequireAuth)
+	protected.GET("/auth/me", sessionHandler.Me)
+	albumHandler.Register(protected)
+
+	if deps.StaticDir != "" {
+		r.NoRoute(handler.SPA(deps.StaticDir))
+	}
+
 	return r
 }
 
@@ -64,4 +93,13 @@ func logFormatter(param gin.LogFormatterParams) string {
 		path,
 		param.ErrorMessage,
 	)
+}
+
+// securityHeaders はすべてのレスポンスに共通のセキュリティヘッダーを付与する。
+func securityHeaders(c *gin.Context) {
+	h := c.Writer.Header()
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("X-Frame-Options", "DENY")
+	h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+	c.Next()
 }

@@ -60,7 +60,7 @@ func newFixture(t *testing.T) *fixture {
 	}
 
 	if err := pool.QueryRow(ctx, `
-		INSERT INTO albums (code, title, description) VALUES ($1, 'Our Memories', 'test')
+		INSERT INTO albums (title, description) VALUES ('Our Memories', 'test' || $1)
 		RETURNING id::text`, "album-"+suffix,
 	).Scan(&f.albumID); err != nil {
 		t.Fatal(err)
@@ -266,5 +266,22 @@ func TestPostgresStoreCompleteConcurrentRequestsSucceedOnce(t *testing.T) {
 	}
 	if n := f.count(t, `SELECT count(*) FROM auth_identities WHERE provider_user_id = $1`, f.sub); n != 1 {
 		t.Errorf("auth_identities = %d, want 1", n)
+	}
+}
+
+func TestPostgresStoreCompleteWithoutInvitation(t *testing.T) {
+	f := newFixture(t)
+	p := f.params("solo-" + f.suffix)
+	p.InvitationCodeHash = ""
+
+	result, err := f.store.Complete(context.Background(), p)
+	if err != nil {
+		t.Fatalf("Complete() error = %v", err)
+	}
+	if result.Album != nil {
+		t.Errorf("album = %+v, want nil", result.Album)
+	}
+	if n := f.count(t, `SELECT count(*) FROM album_viewers WHERE viewer_id = $1`, result.Viewer.ID); n != 0 {
+		t.Errorf("album_viewers = %d, want 0", n)
 	}
 }
