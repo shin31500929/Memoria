@@ -2,7 +2,6 @@
 export const BOUQUET_WIDTH = 1200;
 export const BOUQUET_HEIGHT = 1500;
 
-const PETAL_COLORS = ["#f3c6c8", "#f7e0b5", "#e6d3ef", "#f6cdb6", "#fbe3ec", "#dfe8cf"];
 const LEAF_COLORS = ["#8fa77a", "#7d9668", "#a3b88c"];
 const PAPER = "#eadcc4";
 const PAPER_SHADE = "#dccaa9";
@@ -13,8 +12,6 @@ type Flower = { x: number; y: number; r: number; index: number };
 export type BouquetOptions = {
   title: string;
   photoCount: number;
-  /** false にすると背景（額）を描かず、透明な背景に花束だけを描く。既定は true。 */
-  framed?: boolean;
 };
 
 /** 写真を読み込む。同一オリジンの署名付きURLのため、canvasが汚染されずに書き出せる。 */
@@ -131,26 +128,8 @@ function drawLeaves(ctx: CanvasRenderingContext2D, rand: () => number) {
   ctx.restore();
 }
 
-function drawPetals(ctx: CanvasRenderingContext2D, f: Flower) {
-  const petals = 10;
-  const color = PETAL_COLORS[f.index % PETAL_COLORS.length];
-  ctx.save();
-  ctx.translate(f.x, f.y);
-  ctx.rotate(f.index * 0.7);
-  ctx.fillStyle = color;
-  ctx.shadowColor = "rgba(90, 70, 50, 0.18)";
-  ctx.shadowBlur = f.r * 0.15;
-  for (let i = 0; i < petals; i++) {
-    ctx.rotate((Math.PI * 2) / petals);
-    ctx.beginPath();
-    ctx.ellipse(0, -f.r * 0.98, f.r * 0.36, f.r * 0.42, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.restore();
-}
-
 function drawPhoto(ctx: CanvasRenderingContext2D, f: Flower, img: HTMLImageElement | null) {
-  const inner = f.r * 0.86;
+  const inner = f.r * 0.92;
   ctx.save();
   ctx.beginPath();
   ctx.arc(f.x, f.y, inner, 0, Math.PI * 2);
@@ -275,13 +254,11 @@ export function drawBouquet(
   const flowers = layoutFlowers(images.length || placeholders);
   const rand = random(images.length * 7919 + 17);
 
-  ctx.clearRect(0, 0, BOUQUET_WIDTH, BOUQUET_HEIGHT);
-  if (options.framed !== false) drawBackground(ctx);
+  drawBackground(ctx);
   drawBackPaper(ctx);
   drawLeaves(ctx, rand);
   drawStems(ctx, flowers);
   for (const f of flowers) {
-    drawPetals(ctx, f);
     drawPhoto(ctx, f, images[f.index] ?? null);
   }
   drawFrontPaper(ctx);
