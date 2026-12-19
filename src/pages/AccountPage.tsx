@@ -45,7 +45,7 @@ function AccountPage() {
             <input value={username} maxLength={30} required onChange={(e) => setUsername(e.target.value)} />
           </label>
           <p className="muted small">
-            ビュワーとして参加したアルバムでは、このユーザー名が表示されます。ゲスト・ホストとして招待されたアルバムでは、参加するときに決めた名前が表示されます。
+            アルバムに参加するときは、このユーザー名が名前の初期値になります（ゲスト・ホストとして招待された場合は招待された名前）。アルバムでは参加時に決めた名前が表示されます。
           </p>
           {notice && <p className="album-notice">{notice}</p>}
           {error && <p className="form-error">{error}</p>}

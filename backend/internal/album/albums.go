@@ -252,7 +252,7 @@ type JoinResult struct {
 // Join は招待コードを検証し、プロジェクトに参加する。
 // ビュワー用のコードではビュワー、ホスト用のコードではホスト、ゲスト用のコードではそのゲストとして参加する。
 // すでに参加している場合はロールを変えない。ただしホスト用のコードではホストに変更する。
-// displayNameはゲスト・ホスト用コードで参加するときの表示名（空ならコードの名前）。ビュワー用では使わない。
+// displayNameはこのプロジェクトでの表示名。空ならゲスト・ホスト用コードの名前（なければアカウントのユーザー名）。
 // 参加済みの場合は表示名を変えない。
 func (s *Service) Join(ctx context.Context, viewerID, invitationCode, displayName string) (JoinResult, error) {
 	code, err := registration.NormalizeInvitationCode(invitationCode)
@@ -320,13 +320,10 @@ func (s *Service) Join(ctx context.Context, viewerID, invitationCode, displayNam
 			newRole = RoleGuest
 		}
 
-		// 名前を決めて招待するのはゲスト用・ホスト用のコードだけ。ビュワーはアカウントのユーザー名を表示する。
-		var name *string
-		if newRole != RoleViewer {
-			name = codeName
-			if displayName != "" {
-				name = &displayName
-			}
+		// 参加時に入力した名前。空ならゲスト用・ホスト用コードの名前（ビュワーはアカウントのユーザー名）。
+		name := codeName
+		if displayName != "" {
+			name = &displayName
 		}
 		tag, err := tx.Exec(ctx, `
 			INSERT INTO album_viewers (album_id, viewer_id, role, display_name) VALUES ($1, $2, $3, $4)

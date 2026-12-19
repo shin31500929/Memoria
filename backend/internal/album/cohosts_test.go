@@ -73,12 +73,12 @@ func TestCoHostFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// ビュワーは名前を指定してもアカウントのユーザー名で参加する。
+	// ビュワーも参加時に名前を決められる。
 	vres, err := svc.Join(ctx, viewer, vinv.Code, "なまえ")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if vres.Album.DisplayName == "なまえ" {
+	if vres.Album.DisplayName != "なまえ" {
 		t.Fatalf("viewer display name: %+v", vres.Album)
 	}
 	hinv, err := svc.CreateInvitation(ctx, a.ID, cohost, RoleHost, "viewer", 0)
