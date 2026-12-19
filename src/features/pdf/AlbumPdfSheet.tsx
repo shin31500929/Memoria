@@ -42,7 +42,6 @@ const AlbumPdfSheet = forwardRef<HTMLDivElement, AlbumPdfSheetProps>(function Al
             <div className="letter">
               <span className="letter-recipient">TO {message.recipientName.toUpperCase()},</span>
               <p className="letter-content">{message.content}</p>
-              {message.signature && <p className="letter-sign">{message.signature}</p>}
               <span className="message-sender">FROM {message.senderName.toUpperCase()}</span>
             </div>
           </div>

@@ -13,6 +13,8 @@ type Flower = { x: number; y: number; r: number; index: number };
 export type BouquetOptions = {
   title: string;
   photoCount: number;
+  /** false にすると背景（額）を描かず、透明な背景に花束だけを描く。既定は true。 */
+  framed?: boolean;
 };
 
 /** 写真を読み込む。同一オリジンの署名付きURLのため、canvasが汚染されずに書き出せる。 */
@@ -273,7 +275,8 @@ export function drawBouquet(
   const flowers = layoutFlowers(images.length || placeholders);
   const rand = random(images.length * 7919 + 17);
 
-  drawBackground(ctx);
+  ctx.clearRect(0, 0, BOUQUET_WIDTH, BOUQUET_HEIGHT);
+  if (options.framed !== false) drawBackground(ctx);
   drawBackPaper(ctx);
   drawLeaves(ctx, rand);
   drawStems(ctx, flowers);

@@ -138,7 +138,6 @@ function AlbumPage() {
             {isHost ? "あなたがホストのプロジェクト" : `${album.hostName} さんのプロジェクト`}
           </span>
           <h1>{album.title}</h1>
-          {album.description && <p>{album.description}</p>}
           <div className="album-toolbar">
             <Link to="/albums" className="text-button">
               ← マイプロジェクト
