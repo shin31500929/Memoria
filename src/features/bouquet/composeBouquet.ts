@@ -29,8 +29,8 @@ export function loadImage(url: string): Promise<HTMLImageElement | null> {
 /** 写真を並べる楕円。包み紙の口（左右 ±520、手前の紙の上端 y≒880）に合わせる。 */
 const CLUSTER = { cy: 580, rx: 470, ry: 300 };
 
-/** 写真どうしのすき間（マス目の間隔に対する、写真の直径の割合）。 */
-const PHOTO_FILL = 0.9;
+/** マス目の間隔に対する写真の直径の割合。1より大きいので隣どうしが少し重なり、すき間ができない。 */
+const PHOTO_FILL = 1.16;
 
 type Cell = { x: number; y: number };
 
@@ -126,14 +126,21 @@ function drawStems(ctx: CanvasRenderingContext2D, flowers: Flower[]) {
 
 
 /**
- * 花束の縁取り：写真のまとまりの外周に沿って、小さな花と葉を並べる。
+ * 花束の最後列：写真のまとまりの外周に沿って、花と葉を2重に並べる。
  * 写真より先に描くので、写真のすき間や外側から花がのぞく形になる。
  */
 function drawRimFlowers(ctx: CanvasRenderingContext2D, flowers: Flower[]) {
   if (flowers.length === 0) return;
   const cx = BOUQUET_WIDTH / 2;
   const cy = CLUSTER.cy;
-  // 一番外側の写真の端に合わせた楕円の周りに置く。
+  // 最後列の内側：写真の外周のすき間を埋める、大きめの花を一周。
+  for (let i = 0; i < 44; i++) {
+    const a = (i / 44) * Math.PI * 2;
+    const x = cx + Math.cos(a) * (CLUSTER.rx - 42);
+    const y = cy + Math.sin(a) * (CLUSTER.ry - 42);
+    drawSmallFlower(ctx, x, y, 30 + ((i * 5) % 3) * 5, i + 3);
+  }
+  // 最後列の外側：楕円の縁に沿って、外向きの葉と小花を並べる。
   const rx = CLUSTER.rx - 6;
   const ry = CLUSTER.ry - 6;
   const count = 34;
@@ -179,38 +186,12 @@ function drawSmallFlower(ctx: CanvasRenderingContext2D, x: number, y: number, si
   ctx.restore();
 }
 
-/**
- * 写真のうしろ一面に小花と葉を敷き詰め、写真のすき間から包み紙が見えないようにする。
- * 写真の置かれなかったマスには、少し大きめの花を3輪ずつ置く。
- */
-function drawFlowerBed(ctx: CanvasRenderingContext2D, flowers: Flower[], fillers: Flower[]) {
-  const { cy, rx, ry } = CLUSTER;
-  const cx = BOUQUET_WIDTH / 2;
-  const size = Math.max(10, (flowers[0]?.r ?? 60) * 0.32);
-  const step = size * 1.5;
-  let k = 0;
-  ctx.save();
-  // 葉の下地。
-  ctx.fillStyle = LEAF_COLORS[1];
-  ctx.beginPath();
-  ctx.ellipse(cx, cy, rx - 4, ry - 4, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-  for (let y = cy - ry; y <= cy + ry; y += step * 0.87) {
-    const row = Math.round((y - cy) / step);
-    for (let x = cx - rx; x <= cx + rx; x += step) {
-      const px = x + (row % 2 ? step / 2 : 0) + ((k * 37) % 7) - 3;
-      const py = y + ((k * 53) % 7) - 3;
-      if (((px - cx) / (rx - size * 0.5)) ** 2 + ((py - cy) / (ry - size * 0.5)) ** 2 <= 1) {
-        drawSmallFlower(ctx, px, py, size * (0.85 + ((k * 13) % 5) * 0.06), k);
-      }
-      k++;
-    }
-  }
+/** 写真の置かれなかったマス（外側の列）に花を置く。 */
+function drawFlowerBed(ctx: CanvasRenderingContext2D, fillers: Flower[]) {
   for (const f of fillers) {
     for (let j = 0; j < 3; j++) {
       const a = f.index * 1.3 + (j * Math.PI * 2) / 3;
-      drawSmallFlower(ctx, f.x + Math.cos(a) * f.r * 0.45, f.y + Math.sin(a) * f.r * 0.45, f.r * 0.5, f.index + j);
+      drawSmallFlower(ctx, f.x + Math.cos(a) * f.r * 0.4, f.y + Math.sin(a) * f.r * 0.4, f.r * 0.45, f.index + j);
     }
   }
 }
@@ -344,7 +325,7 @@ export function drawBouquet(
   drawBackPaper(ctx);
   drawStems(ctx, flowers);
   drawRimFlowers(ctx, flowers);
-  drawFlowerBed(ctx, flowers, fillers);
+  drawFlowerBed(ctx, fillers);
   for (const f of flowers) {
     drawPhoto(ctx, f, images[f.index] ?? null);
   }
