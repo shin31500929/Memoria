@@ -313,7 +313,7 @@ function drawCaption(ctx: CanvasRenderingContext2D, options: BouquetOptions) {
   ctx.fillStyle = "#968674";
   ctx.font = "24px 'Noto Sans JP', 'Hiragino Kaku Gothic ProN', sans-serif";
   const footer =
-    options.photoCount > 0 ? `${options.photoCount}枚の写真で束ねた花束` : "写真を追加して花束をつくりましょう";
+    options.photoCount > 0 ? `${Math.min(options.photoCount, BOUQUET_SLOTS)}枚の写真で束ねた花束` : "写真を追加して花束をつくりましょう";
   ctx.fillText(footer, BOUQUET_WIDTH / 2, 1460);
   ctx.restore();
 }
