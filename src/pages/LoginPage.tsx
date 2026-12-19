@@ -1,4 +1,4 @@
-import { Navigate, useLocation, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { startGoogleLogin } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import SiteHeader from "../components/SiteHeader";
@@ -34,6 +34,10 @@ function LoginPage() {
         <button type="button" className="primary-button" onClick={startGoogleLogin}>
           Googleでログイン
         </button>
+        <p className="muted small">
+          ログインすると、<Link to="/terms">利用規約</Link>と<Link to="/privacy">プライバシーポリシー</Link>
+          に同意したものとみなされます。
+        </p>
       </section>
     </main>
   );

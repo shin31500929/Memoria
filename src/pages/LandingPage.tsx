@@ -1,5 +1,6 @@
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import SiteHeader from "../components/SiteHeader";
+import "./LegalPage.css";
 
 //コンポーネントの定義
 function LandingPage() {
@@ -52,7 +53,10 @@ function LandingPage() {
 
       <footer className="footer">
         <span>MADE WITH MEMORIES</span>
-        <span>FOREVER IN OUR HEARTS</span>
+        <nav className="legal-links">
+          <Link to="/terms">利用規約</Link>
+          <Link to="/privacy">プライバシーポリシー</Link>
+        </nav>
       </footer>
     </main>
   );

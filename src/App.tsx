@@ -4,6 +4,7 @@ import AlbumEditPage from "./pages/AlbumEditPage";
 import AlbumPage from "./pages/AlbumPage";
 import AlbumsPage from "./pages/AlbumsPage";
 import JoinPage from "./pages/JoinPage";
+import { PrivacyPolicyPage, TermsPage } from "./pages/LegalPage";
 import LandingPage from "./pages/LandingPage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
@@ -19,7 +20,7 @@ function App() {
           </RequireLogin>
         }
       />
-      {/* ログイン不要なのは、ログイン画面と Google ログイン直後の初回登録画面のみ */}
+      {/* ログイン不要なのは、ログイン画面・Google ログイン直後の初回登録画面・規約類のみ */}
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route
@@ -30,6 +31,8 @@ function App() {
           </RequireLogin>
         }
       />
+      <Route path="/privacy" element={<PrivacyPolicyPage />} />
+      <Route path="/terms" element={<TermsPage />} />
       <Route
         path="/albums"
         element={
