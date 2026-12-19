@@ -565,3 +565,9 @@
   min-height: 0;
   object-fit: cover;
 }
+
+/* SVG の飾り記号（components/Marks.tsx）。文字と同じように並べる。 */
+.mark {
+  display: inline-block;
+  vertical-align: middle;
+}

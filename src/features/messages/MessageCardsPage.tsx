@@ -1,4 +1,5 @@
 import type { Message } from "../../api/types";
+import { EnvelopeMark } from "../../components/Marks";
 
 /** 1ページに並べるメッセージカードの枚数。 */
 export const MESSAGE_CARDS_PER_PAGE = 4;
@@ -29,7 +30,7 @@ function MessageCardsPage({ messages, pageNumber, onOpen }: MessageCardsPageProp
               <span className="message-card-label">A LETTER FROM</span>
               <span className="message-card-name">{message.senderName}</span>
               <span className="message-card-seal" aria-hidden="true">
-                ✉
+                <EnvelopeMark />
               </span>
             </button>
           </li>
