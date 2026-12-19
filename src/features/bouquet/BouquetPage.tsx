@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { MAX_BOUQUET_PHOTOS } from "./composeBouquet";
 
 type BouquetPageProps = {
   pageNumber: number;
@@ -8,8 +9,8 @@ type BouquetPageProps = {
   /** アップロード中の進み具合（例：「3/8」）。アップロード中でなければ空。 */
   uploading: string;
   canUpload: boolean;
-  /** 花束全体にあと何枚入るか。 */
-  albumRemaining: number;
+  /** 花束に追加された写真の総数（100枚を超えた分は次のページに並ぶ）。 */
+  totalPhotos: number;
   /** 自分があと何枚追加できるか。 */
   myRemaining: number;
   onSelectPhotos: (files: File[]) => void;
@@ -24,7 +25,7 @@ function BouquetPage({
   photoCount,
   uploading,
   canUpload,
-  albumRemaining,
+  totalPhotos,
   myRemaining,
   onSelectPhotos,
   onDownload,
@@ -70,11 +71,11 @@ function BouquetPage({
         />
       </div>
       <p className="bouquet-remaining">
-        {albumRemaining <= 0
-          ? "花束がいっぱいです（100枚）。ホストが写真を外すと、また追加できます。"
-          : myRemaining <= 0
-            ? "あなたが追加できる写真は10枚までです。"
-            : `花束にはあと${albumRemaining}枚、あなたはあと${Math.min(myRemaining, albumRemaining)}枚追加できます。`}
+        {myRemaining <= 0
+          ? "あなたが追加できる写真は10枚までです。"
+          : totalPhotos >= MAX_BOUQUET_PHOTOS
+            ? `花束は${MAX_BOUQUET_PHOTOS}枚でいっぱいです。これから追加する写真は、次のページに並びます（あなたはあと${myRemaining}枚）。`
+            : `花束にはあと${MAX_BOUQUET_PHOTOS - totalPhotos}枚入ります。あなたはあと${myRemaining}枚追加できます。`}
       </p>
     </div>
   );

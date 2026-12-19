@@ -1,7 +1,9 @@
 import { forwardRef } from "react";
 import type { AlbumDetail } from "../../api/types";
 import { BackCoverPage, CoverPage, IntroductionPage, ThanksPage, yearRange } from "../album/BookPages";
+import { MAX_BOUQUET_PHOTOS } from "../bouquet/composeBouquet";
 import MemoryPage from "../gallery/MemoryPage";
+import PhotoGalleryPage, { galleryPages } from "../gallery/PhotoGalleryPage";
 
 type AlbumPdfSheetProps = {
   detail: AlbumDetail;
@@ -20,6 +22,7 @@ const AlbumPdfSheet = forwardRef<HTMLDivElement, AlbumPdfSheetProps>(function Al
   const firstMemoryPage = 2;
   const firstMessagePage = firstMemoryPage + memories.length;
   const bouquetPage = firstMessagePage + messages.length;
+  const extraPages = galleryPages(detail.bouquet.slice(MAX_BOUQUET_PHOTOS));
 
   return (
     <div className="pdf-sheet" ref={ref} aria-hidden="true">
@@ -54,8 +57,13 @@ const AlbumPdfSheet = forwardRef<HTMLDivElement, AlbumPdfSheetProps>(function Al
           <div className="bouquet-image">{bouquetImageUrl && <img src={bouquetImageUrl} alt="" />}</div>
         </div>
       </div>
+      {extraPages.map((photos, index) => (
+        <div className="album-leaf pdf-page" key={photos[0].id}>
+          <PhotoGalleryPage photos={photos} pageNumber={bouquetPage + 1 + index} />
+        </div>
+      ))}
       <div className="album-leaf pdf-page">
-        <ThanksPage pageNumber={bouquetPage + 1} />
+        <ThanksPage pageNumber={bouquetPage + 1 + extraPages.length} />
       </div>
       <div className="album-leaf pdf-page">
         <BackCoverPage />

@@ -58,8 +58,10 @@ function hexCells(s: number): Cell[] {
 
 /** 花束のマスの数の目安。写真がこれより少ないうちは、空いたマスに花が咲いている。 */
 export const BOUQUET_SLOTS = 60;
-/** 花束に入る写真の上限（バックエンドと同じ値）。 */
+/** 花束に入る写真の上限。これを超えた写真は、花束の次の「MORE MEMORIES」ページに並べる。 */
 export const MAX_BOUQUET_PHOTOS = 100;
+/** 1プロジェクトに追加できる写真の上限（バックエンドと同じ値）。 */
+export const MAX_BOUQUET_UPLOADS = 300;
 
 /**
  * 写真を六角形のマス目に並べる。マスは60個（写真が60枚を超えたら枚数分）用意し、
