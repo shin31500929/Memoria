@@ -12,13 +12,14 @@ import (
 
 const albumColumns = `
 	a.id::text, a.title, a.description, av.role, a.created_at,
-	COALESCE((SELECT v.username FROM album_viewers h JOIN viewers v ON v.id = h.viewer_id
+	COALESCE((SELECT COALESCE(h.display_name, v.username) FROM album_viewers h JOIN viewers v ON v.id = h.viewer_id
 	          WHERE h.album_id = a.id AND h.role = 'host' ORDER BY h.joined_at, h.id LIMIT 1), ''),
-	(SELECT COUNT(*) FROM album_viewers m WHERE m.album_id = a.id)`
+	(SELECT COUNT(*) FROM album_viewers m WHERE m.album_id = a.id),
+	COALESCE(av.display_name, (SELECT me.username FROM viewers me WHERE me.id = av.viewer_id), '')`
 
 func scanAlbum(row pgx.Row) (Album, error) {
 	var a Album
-	err := row.Scan(&a.ID, &a.Title, &a.Description, &a.Role, &a.CreatedAt, &a.HostName, &a.MemberCount)
+	err := row.Scan(&a.ID, &a.Title, &a.Description, &a.Role, &a.CreatedAt, &a.HostName, &a.MemberCount, &a.DisplayName)
 	return a, err
 }
 
@@ -185,6 +186,8 @@ type InvitationPreview struct {
 	GuestName string `json:"guestName"`
 	// Role は参加したときのロール（viewer / host / guest）。
 	Role Role `json:"role"`
+	// SuggestedName は参加時の表示名の初期値（ゲスト・ホスト用コードの名前、なければアカウントのユーザー名）。
+	SuggestedName string `json:"suggestedName"`
 }
 
 // PreviewInvitation は招待コードが指すプロジェクトのタイトルとホスト名を返す（参加はしない）。
@@ -205,17 +208,18 @@ func (s *Service) PreviewInvitation(ctx context.Context, viewerID, invitationCod
 	)
 	err = s.pool.QueryRow(ctx, `
 		SELECT a.title,
-		       COALESCE((SELECT v.username FROM album_viewers h JOIN viewers v ON v.id = h.viewer_id
+		       COALESCE((SELECT COALESCE(h.display_name, v.username) FROM album_viewers h JOIN viewers v ON v.id = h.viewer_id
 		                 WHERE h.album_id = a.id AND h.role = 'host' ORDER BY h.joined_at, h.id LIMIT 1), ''),
 		       EXISTS (SELECT 1 FROM album_viewers m WHERE m.album_id = a.id AND m.viewer_id = $2),
 		       i.expires_at, i.revoked_at, COALESCE(g.name, ''), g.viewer_id::text,
-		       CASE WHEN i.guest_id IS NOT NULL THEN 'guest' ELSE i.role END, i.used_by::text
+		       CASE WHEN i.guest_id IS NOT NULL THEN 'guest' ELSE i.role END, i.used_by::text,
+		       COALESCE(g.name, i.name, (SELECT me.username FROM viewers me WHERE me.id = $2), '')
 		FROM album_invitations i
 		JOIN albums a ON a.id = i.album_id
 		LEFT JOIN album_guests g ON g.id = i.guest_id
 		WHERE i.code_hash = $1`,
 		registration.HashInvitationCode(s.invitationSecret, code), viewerID,
-	).Scan(&p.Title, &p.HostName, &p.AlreadyMember, &expiresAt, &revokedAt, &p.GuestName, &guestViewer, &p.Role, &usedBy)
+	).Scan(&p.Title, &p.HostName, &p.AlreadyMember, &expiresAt, &revokedAt, &p.GuestName, &guestViewer, &p.Role, &usedBy, &p.SuggestedName)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return InvitationPreview{}, ErrInvitationInvalid
 	}
@@ -248,10 +252,16 @@ type JoinResult struct {
 // Join は招待コードを検証し、プロジェクトに参加する。
 // ビュワー用のコードではビュワー、ホスト用のコードではホスト、ゲスト用のコードではそのゲストとして参加する。
 // すでに参加している場合はロールを変えない。ただしホスト用のコードではホストに変更する。
-func (s *Service) Join(ctx context.Context, viewerID, invitationCode string) (JoinResult, error) {
+// displayNameはこのプロジェクトでの表示名。空の場合はゲスト・ホスト用コードの名前（なければアカウントのユーザー名）。
+// 参加済みの場合は表示名を変えない。
+func (s *Service) Join(ctx context.Context, viewerID, invitationCode, displayName string) (JoinResult, error) {
 	code, err := registration.NormalizeInvitationCode(invitationCode)
 	if err != nil {
 		return JoinResult{}, ErrInvitationInvalid
+	}
+	displayName, err = cleanText("displayName", displayName, false, MaxNameLength, false)
+	if err != nil {
+		return JoinResult{}, err
 	}
 	if !validID(viewerID) {
 		return JoinResult{}, ErrNotFound
@@ -266,13 +276,16 @@ func (s *Service) Join(ctx context.Context, viewerID, invitationCode string) (Jo
 			invID     string
 			invRole   Role
 			usedBy    *string
+			codeName  *string
 		)
 		err := tx.QueryRow(ctx, `
-			SELECT id::text, album_id::text, expires_at, revoked_at, guest_id::text, role, used_by::text
-			FROM album_invitations WHERE code_hash = $1
-			FOR UPDATE`,
+			SELECT i.id::text, i.album_id::text, i.expires_at, i.revoked_at, i.guest_id::text, i.role, i.used_by::text,
+			       COALESCE(g.name, i.name)
+			FROM album_invitations i LEFT JOIN album_guests g ON g.id = i.guest_id
+			WHERE i.code_hash = $1
+			FOR UPDATE OF i`,
 			registration.HashInvitationCode(s.invitationSecret, code),
-		).Scan(&invID, &albumID, &expiresAt, &revokedAt, &guestID, &invRole, &usedBy)
+		).Scan(&invID, &albumID, &expiresAt, &revokedAt, &guestID, &invRole, &usedBy, &codeName)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrInvitationInvalid
 		}
@@ -307,9 +320,15 @@ func (s *Service) Join(ctx context.Context, viewerID, invitationCode string) (Jo
 			newRole = RoleGuest
 		}
 
+		var name *string
+		if displayName != "" {
+			name = &displayName
+		} else if codeName != nil {
+			name = codeName
+		}
 		tag, err := tx.Exec(ctx, `
-			INSERT INTO album_viewers (album_id, viewer_id, role) VALUES ($1, $2, $3)
-			ON CONFLICT (album_id, viewer_id) DO NOTHING`, albumID, viewerID, newRole)
+			INSERT INTO album_viewers (album_id, viewer_id, role, display_name) VALUES ($1, $2, $3, $4)
+			ON CONFLICT (album_id, viewer_id) DO NOTHING`, albumID, viewerID, newRole, name)
 		if err != nil {
 			return fmt.Errorf("failed to join album: %w", err)
 		}
@@ -394,7 +413,7 @@ func (s *Service) Members(ctx context.Context, albumID, viewerID string) ([]Memb
 		return nil, err
 	}
 	rows, err := s.pool.Query(ctx, `
-		SELECT v.id::text, v.username, av.role, av.joined_at
+		SELECT v.id::text, v.username, COALESCE(av.display_name, v.username), av.role, av.joined_at
 		FROM album_viewers av JOIN viewers v ON v.id = av.viewer_id
 		WHERE av.album_id = $1
 		ORDER BY (av.role = 'host') DESC, av.joined_at`, albumID)
@@ -405,7 +424,7 @@ func (s *Service) Members(ctx context.Context, albumID, viewerID string) ([]Memb
 	members := []Member{}
 	for rows.Next() {
 		var m Member
-		if err := rows.Scan(&m.ID, &m.Username, &m.Role, &m.JoinedAt); err != nil {
+		if err := rows.Scan(&m.ID, &m.AccountName, &m.Username, &m.Role, &m.JoinedAt); err != nil {
 			return nil, fmt.Errorf("failed to scan member: %w", err)
 		}
 		members = append(members, m)
@@ -446,12 +465,21 @@ func (s *Service) RemoveMember(ctx context.Context, albumID, viewerID, memberID 
 
 // CreateInvitation はビュワー用・ホスト用の招待コードを発行する（ホストのみ）。平文のコードはこの戻り値でのみ返す。
 // roleはRoleViewer（既定）またはRoleHost。ホスト用のコードは1回だけ使える。
-func (s *Service) CreateInvitation(ctx context.Context, albumID, viewerID string, r Role, ttl time.Duration) (IssuedInvitation, error) {
+// nameはホスト用のコードで招待する人の名前（必須。参加時の表示名の初期値になる）。ビュワー用では使わない。
+func (s *Service) CreateInvitation(ctx context.Context, albumID, viewerID string, r Role, name string, ttl time.Duration) (IssuedInvitation, error) {
 	if r == "" {
 		r = RoleViewer
 	}
 	if r != RoleViewer && r != RoleHost {
 		return IssuedInvitation{}, &ValidationError{Field: "role", Message: "ロールが不正です"}
+	}
+	var codeName *string
+	if r == RoleHost {
+		n, err := cleanText("name", name, true, MaxNameLength, false)
+		if err != nil {
+			return IssuedInvitation{}, err
+		}
+		codeName = &n
 	}
 	if ttl <= 0 {
 		ttl = DefaultInvitationTTL
@@ -483,11 +511,11 @@ func (s *Service) CreateInvitation(ctx context.Context, albumID, viewerID string
 		issued.Code = code
 		// 衝突はハッシュの一意制約で検出する（確率は極めて低いためクライアントの再試行に任せる）。
 		return tx.QueryRow(ctx, `
-			INSERT INTO album_invitations (album_id, code_hash, expires_at, created_by, role)
-			VALUES ($1, $2, $3, $4, $5)
-			RETURNING id::text, role, used_at, expires_at, revoked_at, created_at`,
-			albumID, registration.HashInvitationCode(s.invitationSecret, code), now.Add(ttl), viewerID, r,
-		).Scan(&issued.ID, &issued.Role, &issued.UsedAt, &issued.ExpiresAt, &issued.RevokedAt, &issued.CreatedAt)
+			INSERT INTO album_invitations (album_id, code_hash, expires_at, created_by, role, name)
+			VALUES ($1, $2, $3, $4, $5, $6)
+			RETURNING id::text, role, COALESCE(name, ''), used_at, expires_at, revoked_at, created_at`,
+			albumID, registration.HashInvitationCode(s.invitationSecret, code), now.Add(ttl), viewerID, r, codeName,
+		).Scan(&issued.ID, &issued.Role, &issued.Name, &issued.UsedAt, &issued.ExpiresAt, &issued.RevokedAt, &issued.CreatedAt)
 	})
 	return issued, err
 }
@@ -498,7 +526,7 @@ func (s *Service) Invitations(ctx context.Context, albumID, viewerID string) ([]
 		return nil, err
 	}
 	rows, err := s.pool.Query(ctx, `
-		SELECT id::text, role, used_at, expires_at, revoked_at, created_at
+		SELECT id::text, role, COALESCE(name, ''), used_at, expires_at, revoked_at, created_at
 		FROM album_invitations WHERE album_id = $1 AND guest_id IS NULL
 		ORDER BY created_at DESC LIMIT 50`, albumID)
 	if err != nil {
@@ -508,7 +536,7 @@ func (s *Service) Invitations(ctx context.Context, albumID, viewerID string) ([]
 	list := []Invitation{}
 	for rows.Next() {
 		var inv Invitation
-		if err := rows.Scan(&inv.ID, &inv.Role, &inv.UsedAt, &inv.ExpiresAt, &inv.RevokedAt, &inv.CreatedAt); err != nil {
+		if err := rows.Scan(&inv.ID, &inv.Role, &inv.Name, &inv.UsedAt, &inv.ExpiresAt, &inv.RevokedAt, &inv.CreatedAt); err != nil {
 			return nil, fmt.Errorf("failed to scan invitation: %w", err)
 		}
 		list = append(list, inv)

@@ -11,11 +11,12 @@ import (
 )
 
 const guestSelect = `
-	SELECT g.id::text, g.name, COALESCE(v.username, ''),
+	SELECT g.id::text, g.name, COALESCE(av.display_name, v.username, ''),
 	       (SELECT MAX(i.expires_at) FROM album_invitations i
 	        WHERE i.guest_id = g.id AND i.revoked_at IS NULL AND i.expires_at > $2),
 	       g.created_at
-	FROM album_guests g LEFT JOIN viewers v ON v.id = g.viewer_id`
+	FROM album_guests g LEFT JOIN viewers v ON v.id = g.viewer_id
+	LEFT JOIN album_viewers av ON av.album_id = g.album_id AND av.viewer_id = g.viewer_id`
 
 func scanGuest(row pgx.Row) (Guest, error) {
 	var g Guest

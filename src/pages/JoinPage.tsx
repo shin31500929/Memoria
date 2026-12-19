@@ -14,6 +14,7 @@ function JoinPage() {
   const [preview, setPreview] = useState<InvitationPreview | null>(null);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [displayName, setDisplayName] = useState<string | null>(null);
 
   useEffect(() => {
     // この画面で参加を確認するため、一覧画面から再度ここへ戻されないようにする。
@@ -45,7 +46,7 @@ function JoinPage() {
     setError("");
     setSubmitting(true);
     try {
-      const result = await joinAlbum(code);
+      const result = await joinAlbum(code, (displayName ?? preview?.suggestedName ?? "").trim());
       navigate(`/albums/${result.album.id}`, { replace: true });
     } catch (err) {
       setError(errorMessage(err));
@@ -70,6 +71,16 @@ function JoinPage() {
                   ? `${preview.hostName} さんのアルバムに、${preview.guestName} さんとして招待されています。`
                   : `${preview.hostName} さんのアルバムに招待されています。`}
             </p>
+            {!preview.alreadyMember && (
+              <label className="field join-name">
+                <span>このアルバムでのあなたの名前</span>
+                <input
+                  value={displayName ?? preview.suggestedName}
+                  maxLength={50}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                />
+              </label>
+            )}
             {error && <p className="form-error">{error}</p>}
             <button type="button" className="primary-button" disabled={submitting} onClick={join}>
               {submitting ? "参加しています…" : preview.alreadyMember ? "アルバムを開く" : "参加する"}

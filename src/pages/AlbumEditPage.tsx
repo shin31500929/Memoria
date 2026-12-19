@@ -50,6 +50,8 @@ const fieldLabels: Record<string, string> = {
   recipientName: "宛先",
   guestId: "宛先",
   name: "名前",
+  displayName: "表示名",
+  username: "ユーザー名",
   content: "本文",
   signature: "署名",
 };
@@ -295,6 +297,7 @@ function AlbumEditPage() {
   const [issued, setIssued] = useState<IssuedInvitation | null>(null);
   const [expiresInDays, setExpiresInDays] = useState(7);
   const [inviteRole, setInviteRole] = useState<"viewer" | "host">("viewer");
+  const [inviteName, setInviteName] = useState("");
   const [members, setMembers] = useState<Member[]>([]);
   const [guests, setGuests] = useState<Guest[]>([]);
   const [guestName, setGuestName] = useState("");
@@ -704,6 +707,17 @@ function AlbumEditPage() {
                 <option value="host">ホスト</option>
               </select>
             </label>
+            {inviteRole === "host" && (
+              <label className="field inline">
+                <span>名前</span>
+                <input
+                  value={inviteName}
+                  maxLength={50}
+                  placeholder="例：田中さん"
+                  onChange={(e) => setInviteName(e.target.value)}
+                />
+              </label>
+            )}
             <label className="field inline">
               <span>有効期限</span>
               <select value={expiresInDays} onChange={(e) => setExpiresInDays(Number(e.target.value))}>
@@ -716,9 +730,11 @@ function AlbumEditPage() {
             <button
               type="button"
               className="primary-button small"
+              disabled={inviteRole === "host" && !inviteName.trim()}
               onClick={() =>
                 run(async () => {
-                  const inv = await createInvitation(albumId, expiresInDays, inviteRole);
+                  const inv = await createInvitation(albumId, expiresInDays, inviteRole, inviteName.trim());
+                  setInviteName("");
                   setIssued(inv);
                   setInvitations((list) => [inv, ...list]);
                 })
@@ -730,7 +746,9 @@ function AlbumEditPage() {
           {issued && (
             <div className="invite-issued">
               <span className="invite-code">{issued.code}</span>
-              <span className="muted small">{roleLabels[issued.role]}用の招待コード</span>
+              <span className="muted small">
+                {issued.role === "host" ? `${issued.name} さん専用のホスト用招待コード` : "ビュワー用の招待コード"}
+              </span>
               <div className="form-actions">
                 <button type="button" className="secondary-button small" onClick={() => copy(issued.code)}>
                   コードをコピー
@@ -752,7 +770,7 @@ function AlbumEditPage() {
                 return (
                   <li key={inv.id}>
                     <span>
-                      {roleLabels[inv.role]}用 · {new Date(inv.createdAt).toLocaleDateString("ja-JP")} 発行 ·{" "}
+                      {inv.role === "host" ? `ホスト用（${inv.name}）` : "ビュワー用"} · {new Date(inv.createdAt).toLocaleDateString("ja-JP")} 発行 ·{" "}
                       {new Date(inv.expiresAt).toLocaleDateString("ja-JP")} まで
                     </span>
                     <span className={`status-badge ${state === "有効" ? "active" : ""}`}>{state}</span>
@@ -786,7 +804,10 @@ function AlbumEditPage() {
           <ul className="simple-list">
             {members.map((m) => (
               <li key={m.id}>
-                <span>{m.username}</span>
+                <span>
+                  {m.username}
+                  {m.accountName !== m.username && <span className="muted small">（{m.accountName}）</span>}
+                </span>
                 <span className={`role-badge ${m.role}`}>{roleLabels[m.role]}</span>
                 {m.role !== "host" && (
                   <button

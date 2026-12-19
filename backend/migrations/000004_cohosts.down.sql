@@ -1,3 +1,5 @@
+ALTER TABLE album_viewers DROP COLUMN IF EXISTS display_name;
+ALTER TABLE album_invitations DROP COLUMN IF EXISTS name;
 ALTER TABLE album_invitations DROP CONSTRAINT IF EXISTS album_invitations_used_by_fkey;
 ALTER TABLE album_invitations DROP COLUMN IF EXISTS used_at;
 ALTER TABLE album_invitations DROP COLUMN IF EXISTS used_by;

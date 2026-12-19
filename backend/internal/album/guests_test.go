@@ -58,11 +58,11 @@ func TestGuestFlow(t *testing.T) {
 	}
 
 	// メンバー用のコードで入った人はすべて見られる。
-	inv, err := svc.CreateInvitation(ctx, a.ID, host, "", 0)
+	inv, err := svc.CreateInvitation(ctx, a.ID, host, "", "", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.Join(ctx, member, inv.Code); err != nil {
+	if _, err := svc.Join(ctx, member, inv.Code, ""); err != nil {
 		t.Fatal(err)
 	}
 	d, err := svc.Get(ctx, a.ID, member)
@@ -88,7 +88,7 @@ func TestGuestFlow(t *testing.T) {
 	}
 
 	// ゲストには自分宛てと宛先なしのメッセージだけを返す。
-	res, err := svc.Join(ctx, guestUser, code.Code)
+	res, err := svc.Join(ctx, guestUser, code.Code, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +108,7 @@ func TestGuestFlow(t *testing.T) {
 	}
 
 	// 同じゲストのコードを別の人は使えない。
-	if _, err := svc.Join(ctx, other, code.Code); !errors.Is(err, ErrInvitationInvalid) {
+	if _, err := svc.Join(ctx, other, code.Code, ""); !errors.Is(err, ErrInvitationInvalid) {
 		t.Fatalf("second join: %v", err)
 	}
 	guests, err := svc.Guests(ctx, a.ID, host)

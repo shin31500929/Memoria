@@ -24,3 +24,11 @@ ALTER TABLE album_invitations
         FOREIGN KEY (used_by)
         REFERENCES viewers (id)
         ON DELETE SET NULL;
+
+-- 3. ホスト用の招待コードに、招待する人の名前をつける（参加時の表示名の初期値になる）。
+ALTER TABLE album_invitations
+    ADD COLUMN name VARCHAR(50);
+
+-- 4. プロジェクトごとの表示名。NULLの場合はアカウントのユーザー名を表示する。
+ALTER TABLE album_viewers
+    ADD COLUMN display_name VARCHAR(50);

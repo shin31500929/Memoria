@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import "./AlbumPage.css";
 
-import { addBouquetPhoto, deleteBouquetPhoto, getAlbum, leaveAlbum } from "../api/albums";
+import { addBouquetPhoto, deleteBouquetPhoto, getAlbum, leaveAlbum, updateMyDisplayName } from "../api/albums";
 import { ApiError, errorMessage } from "../api/client";
 import { preparePhoto } from "../api/photo";
 import type { AlbumDetail, Message } from "../api/types";
@@ -106,6 +106,21 @@ function AlbumPage() {
     }
   };
 
+  const renameMe = async () => {
+    if (!detail) return;
+    const name = window.prompt(
+      "このアルバムでのあなたの名前（空にするとアカウントのユーザー名になります）",
+      detail.album.displayName,
+    );
+    if (name === null) return;
+    try {
+      const album = await updateMyDisplayName(albumId, name.trim());
+      setDetail((d) => (d ? { ...d, album } : d));
+    } catch (err) {
+      setNotice(errorMessage(err));
+    }
+  };
+
   const leave = async () => {
     if (!window.confirm("このプロジェクトから退出しますか？再度参加するには招待コードが必要です。")) return;
     try {
@@ -160,6 +175,9 @@ function AlbumPage() {
             <Link to="/albums" className="text-button">
               ← マイプロジェクト
             </Link>
+            <button type="button" className="text-button" title="このアルバムでのあなたの名前" onClick={renameMe}>
+              {album.displayName} として参加中
+            </button>
             <button
               type="button"
               className="secondary-button small"

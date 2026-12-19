@@ -54,9 +54,9 @@ var (
 	ErrInvitationInvalid = errors.New("album: invitation invalid")
 	ErrInvitationExpired = errors.New("album: invitation expired")
 	// ErrHostCannotLeave はただ1人のホストが退出しようとしたこと。
-	ErrHostCannotLeave = errors.New("album: host cannot leave")
-	ErrInvalidOrder      = errors.New("album: invalid order")
-	ErrUnsupportedPhoto  = errors.New("album: unsupported photo")
+	ErrHostCannotLeave  = errors.New("album: host cannot leave")
+	ErrInvalidOrder     = errors.New("album: invalid order")
+	ErrUnsupportedPhoto = errors.New("album: unsupported photo")
 	// ErrGuestInUse はメッセージの宛先になっているゲストを削除しようとしたこと。
 	ErrGuestInUse = errors.New("album: guest is a message recipient")
 )
@@ -78,6 +78,8 @@ type Album struct {
 	HostName    string    `json:"hostName"`
 	MemberCount int       `json:"memberCount"`
 	CreatedAt   time.Time `json:"createdAt"`
+	// DisplayName はこのプロジェクトでの自分の表示名（未設定ならアカウントのユーザー名）。
+	DisplayName string `json:"displayName"`
 }
 
 // Memory は思い出のページ（写真とテキスト）。
@@ -120,7 +122,7 @@ type GuestInput struct {
 	Name string `json:"name"`
 }
 
-// Person は参加者の公開情報。
+// Person は参加者の公開情報。Usernameはプロジェクトでの表示名（未設定ならアカウントのユーザー名）。
 type Person struct {
 	ID       string `json:"id"`
 	Username string `json:"username"`
@@ -146,15 +148,19 @@ type Detail struct {
 // Member は参加者。
 type Member struct {
 	Person
-	Role     Role      `json:"role"`
-	JoinedAt time.Time `json:"joinedAt"`
+	// AccountName はアカウントのユーザー名。
+	AccountName string    `json:"accountName"`
+	Role        Role      `json:"role"`
+	JoinedAt    time.Time `json:"joinedAt"`
 }
 
 // Invitation は発行済みの招待コード（平文は発行時にしか返さない）。
 type Invitation struct {
 	ID string `json:"id"`
 	// Role は参加したときのロール（viewer / host）。ホスト用は1回だけ使える。
-	Role      Role       `json:"role"`
+	Role Role `json:"role"`
+	// Name はホスト用のコードで招待する人の名前（参加時の表示名の初期値）。
+	Name      string     `json:"name"`
 	UsedAt    *time.Time `json:"usedAt"`
 	ExpiresAt time.Time  `json:"expiresAt"`
 	RevokedAt *time.Time `json:"revokedAt"`

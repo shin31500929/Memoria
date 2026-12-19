@@ -14,6 +14,8 @@ export type Album = {
   hostName: string;
   memberCount: number;
   createdAt: string;
+  /** このプロジェクトでの自分の表示名（未設定ならアカウントのユーザー名）。 */
+  displayName: string;
 };
 
 export type Memory = {
@@ -65,7 +67,9 @@ export type AlbumDetail = {
   bouquet: BouquetPhoto[];
 };
 
+/** username はプロジェクトでの表示名、accountName はアカウントのユーザー名。 */
 export type Member = Viewer & {
+  accountName: string;
   role: Role;
   joinedAt: string;
 };
@@ -74,6 +78,8 @@ export type Invitation = {
   id: string;
   /** 参加したときのロール。ホスト用は1回だけ使える。 */
   role: "viewer" | "host";
+  /** ホスト用のコードで招待する人の名前。 */
+  name: string;
   usedAt: string | null;
   expiresAt: string;
   revokedAt: string | null;
@@ -89,6 +95,8 @@ export type InvitationPreview = {
   guestName: string;
   /** 参加したときのロール。 */
   role: Role;
+  /** 参加時の表示名の初期値（コードの名前、なければアカウントのユーザー名）。 */
+  suggestedName: string;
 };
 
 export type IssuedInvitation = Invitation & { code: string };
