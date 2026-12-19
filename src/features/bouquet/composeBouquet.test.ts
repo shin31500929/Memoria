@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOUQUET_WIDTH, layoutFlowers } from "./composeBouquet";
+import { BOUQUET_WIDTH, layoutBouquet, layoutFlowers } from "./composeBouquet";
 
 describe("layoutFlowers", () => {
   it("places one flower per photo", () => {
@@ -17,8 +17,18 @@ describe("layoutFlowers", () => {
     }
   });
 
-  it("shrinks flowers as photos increase", () => {
-    expect(layoutFlowers(50)[0].r).toBeLessThan(layoutFlowers(3)[0].r);
+  it("always uses the same 60 slots", () => {
+    // マス目は常に60個。写真の数によって大きさは変わらない。
+    expect(layoutFlowers(3)[0].r).toBe(layoutFlowers(60)[0].r);
+    expect(layoutFlowers(100)).toHaveLength(60);
+  });
+
+  it("fills every empty slot with a flower", () => {
+    const empty = layoutBouquet(0);
+    expect(empty.flowers).toHaveLength(0);
+    expect(empty.fillers).toHaveLength(60);
+    const some = layoutBouquet(20);
+    expect(some.flowers.length + some.fillers.length).toBe(empty.fillers.length);
   });
 
   it("draws from back (top) to front (bottom)", () => {

@@ -211,10 +211,6 @@ function MessageForm({ initial, submitLabel, onSubmit, onCancel }: MessageFormPr
         <span>本文</span>
         <textarea value={input.content} maxLength={2000} rows={4} required onChange={set("content")} />
       </label>
-      <label className="field">
-        <span>署名（任意）</span>
-        <input value={input.signature} maxLength={50} onChange={set("signature")} />
-      </label>
       {error && <p className="form-error">{error}</p>}
       <div className="form-actions">
         <button type="submit" className="primary-button small" disabled={saving}>

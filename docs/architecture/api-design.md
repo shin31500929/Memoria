@@ -214,7 +214,7 @@ Googleログイン後、未登録のユーザーはユーザー名を登録す�
 
 | Method | Endpoint | 権限 | 説明 |
 |---|---|---|---|
-| POST | /albums/:albumId/bouquet | 参加者 | 花束に写真を追加（multipart: `photo`。1プロジェクト100枚・1人10枚まで） |
+| POST | /albums/:albumId/bouquet | 参加者 | 花束に写真を追加（multipart: `photo`。1プロジェクト300枚・1人10枚まで。花束に咲くのは60枚までで、61枚目以降は待ち行列に入る。花束の写真をタップすると上に投げられて行列の末尾に回り、行列の先頭の写真がその場所に咲く（行列は閲覧者のブラウザごと）） |
 | DELETE | /albums/:albumId/bouquet/:photoId | 投稿者・ホスト | 花束から写真を外す |
 | GET | /files/{key}?exp=&sig= | 署名付きURL | 写真の配信 |
 

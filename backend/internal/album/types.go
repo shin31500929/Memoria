@@ -29,7 +29,7 @@ const (
 	MaxHostedAlbums      = 20
 	MaxMemoriesPerAlbum  = 100
 	MaxMessagesPerAlbum  = 100
-	MaxBouquetPerAlbum   = 100
+	MaxBouquetPerAlbum   = 300 // 花束に載るのは先頭100枚。残りはフロントの別ページに並べる
 	MaxBouquetPerViewer  = 10
 	MaxActiveInvitations = 20
 	DefaultInvitationTTL = 7 * 24 * time.Hour

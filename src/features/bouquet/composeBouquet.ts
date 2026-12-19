@@ -2,13 +2,13 @@
 export const BOUQUET_WIDTH = 1200;
 export const BOUQUET_HEIGHT = 1500;
 
-const PETAL_COLORS = ["#f3c6c8", "#f7e0b5", "#e6d3ef", "#f6cdb6", "#fbe3ec", "#dfe8cf"];
+const FLOWER_COLORS = ["#efb8bd", "#f4d79e", "#d9c3ea", "#f3c0a4", "#f7d3e0"];
 const LEAF_COLORS = ["#8fa77a", "#7d9668", "#a3b88c"];
 const PAPER = "#eadcc4";
 const PAPER_SHADE = "#dccaa9";
 const RIBBON = "#b0855c";
 
-type Flower = { x: number; y: number; r: number; index: number };
+export type Flower = { x: number; y: number; r: number; index: number };
 
 export type BouquetOptions = {
   title: string;
@@ -26,43 +26,76 @@ export function loadImage(url: string): Promise<HTMLImageElement | null> {
   });
 }
 
-/** 疑似乱数（同じ写真の並びなら毎回同じ形になるよう、シードから生成する）。 */
-function random(seed: number) {
-  let s = seed % 2147483647;
-  if (s <= 0) s += 2147483646;
-  return () => {
-    s = (s * 16807) % 2147483647;
-    return (s - 1) / 2147483646;
-  };
+/** 写真を並べる楕円。包み紙の口（左右 ±520）に合わせ、下側は手前の紙の上端（y≒880〜920）まで詰める。 */
+const CLUSTER = { cy: 615, rx: 470, ry: 335 };
+
+/** マス目の間隔に対する写真の直径の割合。1より大きいので隣どうしが少し重なり、すき間ができない。 */
+const PHOTO_FILL = 1.16;
+
+type Cell = { x: number; y: number };
+
+/** 楕円の中に、間隔 s の六角形のマス目を敷く（マスの円が楕円から大きくはみ出さないものだけ）。 */
+function hexCells(s: number): Cell[] {
+  const { cy, rx, ry } = CLUSTER;
+  const cx = BOUQUET_WIDTH / 2;
+  const r = s / 2;
+  const cells: Cell[] = [];
+  const rowH = (s * Math.sqrt(3)) / 2;
+  const rows = Math.floor(ry / rowH) + 1;
+  for (let j = -rows; j <= rows; j++) {
+    const y = j * rowH;
+    const offset = Math.abs(j) % 2 === 1 ? s / 2 : 0;
+    const cols = Math.floor(rx / s) + 2;
+    for (let i = -cols; i <= cols; i++) {
+      const x = i * s + offset;
+      if ((x / (rx - r * 0.45)) ** 2 + (y / (ry - r * 0.45)) ** 2 <= 1) {
+        cells.push({ x: cx + x, y: cy + y });
+      }
+    }
+  }
+  return cells;
 }
 
-/**
- * 写真を花に見立て、ひまわりの種の並び（黄金角）でドーム状に配置する。
- * 写真の枚数が増えるほど1輪を小さくして、全体が花束の形に収まるようにする。
- */
-export function layoutFlowers(count: number): Flower[] {
-  const n = Math.max(count, 1);
-  const cx = BOUQUET_WIDTH / 2;
-  const cy = 620;
-  const clusterRadius = 400;
-  const r = Math.max(46, Math.min(150, (clusterRadius * 0.92) / Math.sqrt(n)));
-  const spacing = (clusterRadius - r * 0.6) / Math.sqrt(n);
-  const golden = Math.PI * (3 - Math.sqrt(5));
+/** 花束に一度に表示する写真の数（マスの数）。写真がこれより少ないうちは、空いたマスに花が咲いている。 */
+export const BOUQUET_SLOTS = 60;
+/** 1プロジェクトに追加できる写真の上限（バックエンドと同じ値）。60枚を超えた写真は順番待ちになる。 */
+export const MAX_BOUQUET_UPLOADS = 300;
 
-  const flowers: Flower[] = [];
-  for (let i = 0; i < count; i++) {
-    const dist = spacing * Math.sqrt(i + 0.5);
-    const angle = i * golden;
-    flowers.push({
-      x: cx + Math.cos(angle) * dist,
-      // 縦方向を少しつぶし、上が丸く膨らんだ花束らしい形にする。
-      y: cy + Math.sin(angle) * dist * 0.78,
-      r,
-      index: i,
-    });
+let slotCache: Flower[] | null = null;
+
+/**
+ * 花束の60個のマス。六角形のマス目のうち中心に近い順に並べ、index をマスの番号とする。
+ * 写真はマス番号の小さい順（中心から）に入っていく。
+ */
+export function bouquetSlots(): Flower[] {
+  if (slotCache) return slotCache;
+  let s = 300;
+  let cells = hexCells(s);
+  while (cells.length < BOUQUET_SLOTS && s > 20) {
+    s *= 0.97;
+    cells = hexCells(s);
   }
+  const { cy, rx, ry } = CLUSTER;
+  const cx = BOUQUET_WIDTH / 2;
+  const dist = (c: Cell) => ((c.x - cx) / rx) ** 2 + ((c.y - cy) / ry) ** 2;
+  cells.sort((a, b) => dist(a) - dist(b));
+  const r = (s / 2) * PHOTO_FILL;
+  slotCache = cells.slice(0, BOUQUET_SLOTS).map((c, index) => ({ x: c.x, y: c.y, r, index }));
+  return slotCache;
+}
+
+/** count 枚の写真を中心のマスから置いたときの、写真のマス（flowers）と花のマス（fillers）。 */
+export function layoutBouquet(count: number): { flowers: Flower[]; fillers: Flower[] } {
+  const slots = bouquetSlots();
+  const n = Math.min(Math.max(count, 0), BOUQUET_SLOTS);
   // 奥（上）から手前（下）へ描画する。
-  return flowers.sort((a, b) => a.y - b.y);
+  const flowers = slots.slice(0, n).sort((a, b) => a.y - b.y);
+  return { flowers, fillers: slots.slice(n) };
+}
+
+/** 写真の配置だけを返す。 */
+export function layoutFlowers(count: number): Flower[] {
+  return layoutBouquet(count).flowers;
 }
 
 const BIND = { x: BOUQUET_WIDTH / 2, y: 1060 };
@@ -103,52 +136,88 @@ function drawStems(ctx: CanvasRenderingContext2D, flowers: Flower[]) {
   ctx.restore();
 }
 
-function drawLeaves(ctx: CanvasRenderingContext2D, rand: () => number) {
-  ctx.save();
-  const leaves = 14;
-  for (let i = 0; i < leaves; i++) {
-    const t = i / (leaves - 1);
-    const angle = Math.PI * (1.05 + t * 0.9);
-    const x = BIND.x + Math.cos(angle) * (430 + rand() * 50);
-    const y = 600 + Math.sin(angle) * (360 + rand() * 40) * 0.9 + 140;
+
+/**
+ * 花束の最後列：写真のまとまりの外周に沿って、花と葉を2重に並べる。
+ * 写真より先に描くので、写真のすき間や外側から花がのぞく形になる。
+ */
+function drawRimFlowers(ctx: CanvasRenderingContext2D, flowers: Flower[]) {
+  if (flowers.length === 0) return;
+  const cx = BOUQUET_WIDTH / 2;
+  const cy = CLUSTER.cy;
+  // 最後列の内側：写真の外周のすき間を埋める、大きめの花を一周。
+  for (let i = 0; i < 44; i++) {
+    const a = (i / 44) * Math.PI * 2;
+    const x = cx + Math.cos(a) * (CLUSTER.rx - 42);
+    const y = cy + Math.sin(a) * (CLUSTER.ry - 42);
+    drawSmallFlower(ctx, x, y, 30 + ((i * 5) % 3) * 5, i + 3);
+  }
+  // 最後列の外側：楕円の縁に沿って、外向きの葉と小花を並べる。
+  const rx = CLUSTER.rx - 6;
+  const ry = CLUSTER.ry - 6;
+  const count = 34;
+  // 下側は包み紙に隠れるので、左右の口の高さより上の範囲だけに置く。
+  const start = Math.PI * 0.92;
+  const end = Math.PI * 2.08;
+  for (let i = 0; i <= count; i++) {
+    const a = start + ((end - start) * i) / count;
+    const x = cx + Math.cos(a) * rx;
+    const y = cy + Math.sin(a) * ry;
+    const size = 20 + ((i * 7) % 4) * 4;
+
+    // 外向きの葉。
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(angle + Math.PI / 2 + (rand() - 0.5) * 0.4);
+    ctx.rotate(a + Math.PI / 2 + (i % 2 ? 0.35 : -0.35));
     ctx.fillStyle = LEAF_COLORS[i % LEAF_COLORS.length];
     ctx.beginPath();
-    ctx.ellipse(0, 0, 26, 78, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -size * 1.1, size * 0.32, size * 0.8, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = "rgba(255,255,255,0.35)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, -70);
-    ctx.lineTo(0, 70);
-    ctx.stroke();
     ctx.restore();
+
+    drawSmallFlower(ctx, x, y, size, i);
   }
+}
+
+/** 5枚の花びらの小花。 */
+function drawSmallFlower(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, i: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(i * 0.9);
+  ctx.fillStyle = FLOWER_COLORS[i % FLOWER_COLORS.length];
+  for (let j = 0; j < 5; j++) {
+    ctx.rotate((Math.PI * 2) / 5);
+    ctx.beginPath();
+    ctx.ellipse(0, -size * 0.62, size * 0.42, size * 0.55, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = "#e9c46f";
+  ctx.beginPath();
+  ctx.arc(0, 0, size * 0.28, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 }
 
-function drawPetals(ctx: CanvasRenderingContext2D, f: Flower) {
-  const petals = 10;
-  const color = PETAL_COLORS[f.index % PETAL_COLORS.length];
-  ctx.save();
-  ctx.translate(f.x, f.y);
-  ctx.rotate(f.index * 0.7);
-  ctx.fillStyle = color;
-  ctx.shadowColor = "rgba(90, 70, 50, 0.18)";
-  ctx.shadowBlur = f.r * 0.15;
-  for (let i = 0; i < petals; i++) {
-    ctx.rotate((Math.PI * 2) / petals);
-    ctx.beginPath();
-    ctx.ellipse(0, -f.r * 0.98, f.r * 0.36, f.r * 0.42, 0, 0, Math.PI * 2);
-    ctx.fill();
+/** 写真がまだ置かれていないマスに、マスいっぱいの花を咲かせる。 */
+function drawFlowerBed(ctx: CanvasRenderingContext2D, fillers: Flower[]) {
+  for (const f of fillers) {
+    // 花のうしろの葉。
+    ctx.save();
+    ctx.translate(f.x, f.y);
+    ctx.rotate(f.index * 2.1);
+    ctx.fillStyle = LEAF_COLORS[f.index % LEAF_COLORS.length];
+    for (const dir of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(dir * f.r * 0.55, f.r * 0.45, f.r * 0.22, f.r * 0.5, dir * 0.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    drawSmallFlower(ctx, f.x, f.y, f.r * 0.95, f.index);
   }
-  ctx.restore();
 }
 
 function drawPhoto(ctx: CanvasRenderingContext2D, f: Flower, img: HTMLImageElement | null) {
-  const inner = f.r * 0.86;
+  const inner = f.r * 0.92;
   ctx.save();
   ctx.beginPath();
   ctx.arc(f.x, f.y, inner, 0, Math.PI * 2);
@@ -244,7 +313,7 @@ function drawCaption(ctx: CanvasRenderingContext2D, options: BouquetOptions) {
   ctx.fillStyle = "#968674";
   ctx.font = "24px 'Noto Sans JP', 'Hiragino Kaku Gothic ProN', sans-serif";
   const footer =
-    options.photoCount > 0 ? `${options.photoCount}枚の写真で束ねた花束` : "写真を追加して花束をつくりましょう";
+    options.photoCount > 0 ? `${Math.min(options.photoCount, BOUQUET_SLOTS)}枚の写真で束ねた花束` : "写真を追加して花束をつくりましょう";
   ctx.fillText(footer, BOUQUET_WIDTH / 2, 1460);
   ctx.restore();
 }
@@ -254,31 +323,55 @@ function truncate(text: string, max: number) {
   return chars.length > max ? chars.slice(0, max - 1).join("") + "…" : text;
 }
 
+function prepare(canvas: HTMLCanvasElement) {
+  canvas.width = BOUQUET_WIDTH;
+  canvas.height = BOUQUET_HEIGHT;
+  return canvas.getContext("2d");
+}
+
+/** 写真のあるマス（occupied[マス番号] が true）と、ないマスに分ける。 */
+function splitSlots(occupied: boolean[]) {
+  const slots = bouquetSlots();
+  const flowers = slots.filter((f) => occupied[f.index]).sort((a, b) => a.y - b.y);
+  const fillers = slots.filter((f) => !occupied[f.index]);
+  return { flowers, fillers };
+}
+
+/** 花束の土台（背景・包み紙の奥・茎・最後列の花・写真のないマスの花）を描く。写真は描かない。 */
+export function drawBouquetBase(canvas: HTMLCanvasElement, occupied: boolean[]) {
+  const ctx = prepare(canvas);
+  if (!ctx) return;
+  const { flowers, fillers } = splitSlots(occupied);
+  drawBackground(ctx);
+  drawBackPaper(ctx);
+  drawStems(ctx, flowers);
+  drawRimFlowers(ctx, bouquetSlots());
+  drawFlowerBed(ctx, fillers);
+}
+
+/** 花束の手前（包み紙・リボン・文字）を透明な背景に描く。写真の上に重ねる。 */
+export function drawBouquetFront(canvas: HTMLCanvasElement, options: BouquetOptions) {
+  const ctx = prepare(canvas);
+  if (!ctx) return;
+  drawFrontPaper(ctx);
+  drawRibbon(ctx);
+  drawCaption(ctx, options);
+}
+
 /**
- * 写真の花束をcanvasに描画する。
- * imagesは表示順の写真（読み込みに失敗した写真はnull）。写真がない場合は空の花束を描く。
+ * 写真の花束を1枚の画像として描く（保存・PDF用）。
+ * images[マス番号] がそのマスの写真。null や範囲外のマスには花を描く。
  */
 export function drawBouquet(
   canvas: HTMLCanvasElement,
   images: (HTMLImageElement | null)[],
   options: BouquetOptions,
 ) {
-  canvas.width = BOUQUET_WIDTH;
-  canvas.height = BOUQUET_HEIGHT;
+  const occupied = bouquetSlots().map((f) => Boolean(images[f.index]));
+  drawBouquetBase(canvas, occupied);
   const ctx = canvas.getContext("2d");
-  if (!ctx) {
-    return;
-  }
-  const placeholders = images.length === 0 ? 7 : 0;
-  const flowers = layoutFlowers(images.length || placeholders);
-  const rand = random(images.length * 7919 + 17);
-
-  drawBackground(ctx);
-  drawBackPaper(ctx);
-  drawLeaves(ctx, rand);
-  drawStems(ctx, flowers);
-  for (const f of flowers) {
-    drawPetals(ctx, f);
+  if (!ctx) return;
+  for (const f of splitSlots(occupied).flowers) {
     drawPhoto(ctx, f, images[f.index] ?? null);
   }
   drawFrontPaper(ctx);

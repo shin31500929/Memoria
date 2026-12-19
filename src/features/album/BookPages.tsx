@@ -1,4 +1,5 @@
 import type { AlbumDetail } from "../../api/types";
+import { AsteriskMark } from "../../components/Marks";
 
 /** 思い出の日付から「2024 — 2026」のような年の範囲をつくる。 */
 // eslint-disable-next-line react-refresh/only-export-components
@@ -18,7 +19,9 @@ export function CoverPage({ title, years }: { title: string; years: string }) {
     <div className="album-leaf-inner cover">
       <span className="cover-small">A COLLECTION OF</span>
       <h2>{title}</h2>
-      <div className="cover-decoration">✳</div>
+      <div className="cover-decoration">
+        <AsteriskMark />
+      </div>
       <p>OUR PRECIOUS DAYS</p>
       <span className="cover-year">{years}</span>
     </div>
@@ -64,7 +67,9 @@ export function ThanksPage({ pageNumber }: { pageNumber: number }) {
     <div className="album-leaf-inner thanks-content">
       <span className="page-number">{String(pageNumber).padStart(2, "0")}</span>
       <span className="section-label">SPECIAL THANKS</span>
-      <div className="thanks-symbol">✳</div>
+      <div className="thanks-symbol">
+        <AsteriskMark />
+      </div>
       <h2>Thank you.</h2>
       <p>
         出会ってくれてありがとう。
@@ -85,7 +90,9 @@ export function ThanksPage({ pageNumber }: { pageNumber: number }) {
 export function BackCoverPage() {
   return (
     <div className="album-leaf-inner back-cover">
-      <div className="back-cover-decoration">✳</div>
+      <div className="back-cover-decoration">
+        <AsteriskMark />
+      </div>
       <p>THE END OF THIS BOOK</p>
       <h2>
         Forever

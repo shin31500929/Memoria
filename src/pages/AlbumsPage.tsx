@@ -84,7 +84,6 @@ function AlbumsPage() {
                 <Link to={`/albums/${album.id}`} className="album-card-link">
                   <span className={`role-badge ${album.role}`}>{album.role === "host" ? "ホスト" : "ビュワー"}</span>
                   <h2>{album.title}</h2>
-                  {album.description && <p>{album.description}</p>}
                   <span className="album-card-meta">
                     {album.hostName} さんのプロジェクト · {album.memberCount}人が参加
                   </span>
