@@ -46,7 +46,9 @@ function JoinPage() {
     setError("");
     setSubmitting(true);
     try {
-      const result = await joinAlbum(code, (displayName ?? preview?.suggestedName ?? "").trim());
+      // 名前が決まっているのはゲスト用・ホスト用のコードだけ。ビュワーはアカウントのユーザー名で参加する。
+      const name = preview && preview.role !== "viewer" ? (displayName ?? preview.suggestedName).trim() : "";
+      const result = await joinAlbum(code, name);
       navigate(`/albums/${result.album.id}`, { replace: true });
     } catch (err) {
       setError(errorMessage(err));
@@ -71,7 +73,7 @@ function JoinPage() {
                   ? `${preview.hostName} さんのアルバムに、${preview.guestName} さんとして招待されています。`
                   : `${preview.hostName} さんのアルバムに招待されています。`}
             </p>
-            {!preview.alreadyMember && (
+            {!preview.alreadyMember && preview.role !== "viewer" && (
               <label className="field join-name">
                 <span>このアルバムでのあなたの名前</span>
                 <input

@@ -50,7 +50,6 @@ func (h *AlbumHandler) Register(g *gin.RouterGroup) {
 	g.PATCH("/albums/:albumId", h.update)
 	g.DELETE("/albums/:albumId", h.delete)
 	g.DELETE("/albums/:albumId/membership", h.leave)
-	g.PATCH("/albums/:albumId/membership", h.updateMembership)
 	g.PATCH("/account", h.updateAccount)
 
 	g.GET("/albums/:albumId/members", h.members)
@@ -190,24 +189,6 @@ func (h *AlbumHandler) leave(c *gin.Context) {
 		return
 	}
 	c.Status(http.StatusNoContent)
-}
-
-type membershipRequest struct {
-	DisplayName string `json:"displayName"`
-}
-
-// updateMembership はこのプロジェクトでの自分の表示名を変更する。
-func (h *AlbumHandler) updateMembership(c *gin.Context) {
-	var req membershipRequest
-	if !requireJSON(c) || !bindJSON(c, &req) {
-		return
-	}
-	a, err := h.service.UpdateDisplayName(c.Request.Context(), c.Param("albumId"), ViewerID(c), req.DisplayName)
-	if err != nil {
-		writeAlbumError(c, err)
-		return
-	}
-	response.Success(c, http.StatusOK, "Display name updated", gin.H{"album": a})
 }
 
 type accountRequest struct {

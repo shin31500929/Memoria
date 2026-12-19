@@ -36,11 +36,6 @@ export const leaveAlbum = (albumId: string) =>
 export const joinAlbum = (invitationCode: string, displayName = "") =>
   api<{ album: Album; alreadyMember: boolean }>("/albums/join", { json: { invitationCode, displayName } });
 
-/** このプロジェクトでの自分の表示名を変更する。空にするとアカウントのユーザー名に戻る。 */
-export const updateMyDisplayName = (albumId: string, displayName: string) =>
-  api<{ album: Album }>(`/albums/${albumId}/membership`, { method: "PATCH", json: { displayName } }).then(
-    (d) => d.album,
-  );
 
 /** アカウントのユーザー名を変更する。 */
 export const updateAccount = (username: string) =>

@@ -52,16 +52,6 @@ func TestCoHostFlow(t *testing.T) {
 	if err != nil || len(members) != 2 || members[1].Username != "田中さん" || members[1].AccountName == "田中さん" {
 		t.Fatalf("members: %+v %v", members, err)
 	}
-	// 表示名はプロジェクトごとに変えられ、空にするとアカウント名に戻る。
-	if a2, err := svc.UpdateDisplayName(ctx, a.ID, cohost, "たなか"); err != nil || a2.DisplayName != "たなか" {
-		t.Fatalf("rename: %+v %v", a2, err)
-	}
-	if a2, err := svc.UpdateDisplayName(ctx, a.ID, cohost, ""); err != nil || a2.DisplayName != members[1].AccountName {
-		t.Fatalf("reset: %+v %v", a2, err)
-	}
-	if _, err := svc.UpdateDisplayName(ctx, a.ID, other, "x"); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("non-member rename: %v", err)
-	}
 	if _, err := svc.Update(ctx, a.ID, cohost, AlbumInput{Title: "Shared 2"}); err != nil {
 		t.Fatalf("cohost update: %v", err)
 	}
@@ -83,8 +73,13 @@ func TestCoHostFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.Join(ctx, viewer, vinv.Code, ""); err != nil {
+	// ビュワーは名前を指定してもアカウントのユーザー名で参加する。
+	vres, err := svc.Join(ctx, viewer, vinv.Code, "なまえ")
+	if err != nil {
 		t.Fatal(err)
+	}
+	if vres.Album.DisplayName == "なまえ" {
+		t.Fatalf("viewer display name: %+v", vres.Album)
 	}
 	hinv, err := svc.CreateInvitation(ctx, a.ID, cohost, RoleHost, "viewer", 0)
 	if err != nil {

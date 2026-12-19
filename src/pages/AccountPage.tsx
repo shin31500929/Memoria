@@ -45,7 +45,7 @@ function AccountPage() {
             <input value={username} maxLength={30} required onChange={(e) => setUsername(e.target.value)} />
           </label>
           <p className="muted small">
-            ユーザー名はマイプロジェクトや、アルバムで名前を決めていないときに表示されます。アルバムごとの名前は、各アルバムの上にある「〇〇 として参加中」から変えられます。
+            ビュワーとして参加したアルバムでは、このユーザー名が表示されます。ゲスト・ホストとして招待されたアルバムでは、参加するときに決めた名前が表示されます。
           </p>
           {notice && <p className="album-notice">{notice}</p>}
           {error && <p className="form-error">{error}</p>}
