@@ -26,8 +26,8 @@ export function loadImage(url: string): Promise<HTMLImageElement | null> {
   });
 }
 
-/** 写真を並べる楕円。包み紙の口（左右 ±520、手前の紙の上端 y≒880）に合わせる。 */
-const CLUSTER = { cy: 580, rx: 470, ry: 300 };
+/** 写真を並べる楕円。包み紙の口（左右 ±520）に合わせ、下側は手前の紙の上端（y≒880〜920）まで詰める。 */
+const CLUSTER = { cy: 615, rx: 470, ry: 335 };
 
 /** マス目の間隔に対する写真の直径の割合。1より大きいので隣どうしが少し重なり、すき間ができない。 */
 const PHOTO_FILL = 1.16;
