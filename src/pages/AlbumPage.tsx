@@ -1,4 +1,4 @@
-import HTMLFlipBook from "@gullabs/react-flipbook";
+import HTMLFlipBook, { type FlipBookHandle } from "@gullabs/react-flipbook";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import "./AlbumPage.css";
@@ -19,6 +19,27 @@ import MessageDialog from "../features/messages/MessageDialog";
 import AlbumPdfSheet from "../features/pdf/AlbumPdfSheet";
 import { exportAlbumPdf } from "../features/pdf/exportAlbumPdf";
 
+type BookShift = "none" | "cover" | "back-cover";
+
+/** 見開き表示で1ページだけ（表紙か裏表紙）が見えているなら、その向きに本をずらす。 */
+function shiftFor(orientation: string, shown: number[]): BookShift {
+  if (orientation !== "landscape" || shown.length !== 1) return "none";
+  return shown[0] === 0 ? "cover" : "back-cover";
+}
+
+/** いまの見開きから1回めくった先で、本をどちらへずらすか。 */
+function shiftAfterTurn(
+  orientation: string,
+  shown: number[],
+  pageCount: number,
+  direction: "next" | "prev",
+): BookShift {
+  if (orientation !== "landscape" || shown.length !== 2) return "none";
+  // 最後の見開きの次は裏表紙だけ、最初の見開きの前は表紙だけになる。
+  if (direction === "next") return shown[1] === pageCount - 2 ? "back-cover" : "none";
+  return shown[0] === 1 ? "cover" : "none";
+}
+
 /** 1人が花束に追加できる写真の上限（バックエンドと同じ値）。 */
 const MAX_BOUQUET_PER_VIEWER = 10;
 
@@ -31,6 +52,28 @@ function AlbumPage() {
   const [uploading, setUploading] = useState("");
   const [notice, setNotice] = useState("");
   const { viewer } = useAuth();
+  // 見開き表示で表紙・裏表紙だけが見えているときは、本を中央へずらす。
+  // めくっている間に React の再描画が起きると本が作り直されるため、クラスは DOM に直接付ける。
+  const bookRef = useRef<FlipBookHandle>(null);
+  const shiftRef = useRef<HTMLDivElement>(null);
+  const applyShift = useCallback((shift: BookShift) => {
+    const el = shiftRef.current;
+    if (el && el.dataset.shift !== shift) el.dataset.shift = shift;
+  }, []);
+  const syncShift = useCallback(() => {
+    const engine = bookRef.current?.pageFlip();
+    if (engine) applyShift(shiftFor(engine.getOrientation(), engine.getVisiblePages()));
+  }, [applyShift]);
+  // めくり始めた時点で行き先に合わせてずらし始め、めくり終わりと同時に中央へ収まるようにする。
+  const onTurnProgress = useCallback(
+    ({ direction }: { direction: "next" | "prev" }) => {
+      const engine = bookRef.current?.pageFlip();
+      if (engine) {
+        applyShift(shiftAfterTurn(engine.getOrientation(), engine.getVisiblePages(), engine.getPageCount(), direction));
+      }
+    },
+    [applyShift],
+  );
   const [openMessage, setOpenMessage] = useState<Message | null>(null);
   const closeMessage = useCallback(() => setOpenMessage(null), []);
 
@@ -144,6 +187,8 @@ function AlbumPage() {
   }
   const bouquetPage = firstMessagePage + messagePages.length;
   const specialThanksPage = bouquetPage + 1;
+  // 表紙・はじめに・花束・お礼・裏表紙の5枚＋思い出＋メッセージ。合計が奇数だと最後の見開きが崩れる。
+  const needsBlankLeaf = (5 + memories.length + messagePages.length) % 2 === 1;
   const myPhotoCount = detail.bouquet.filter((p) => p.uploadedBy.id === viewer?.id).length;
 
   return (
@@ -184,73 +229,90 @@ function AlbumPage() {
         </div>
 
         <div className="book-area">
-          <HTMLFlipBook
-            width={320}
-            height={460}
-            sizing="responsive"
-            minWidth={280}
-            maxWidth={640}
-            minHeight={400}
-            maxHeight={760}
-            usePortrait={true}
-            autoSize={true}
-            hardCovers={true}
-            flippingTime={1000}
-            drawShadow={true}
-            maxShadowOpacity={0.3}
-            foldCornerOnHover={true}
-            allowTouchScroll={false}
-            controls="none"
-            pageBackground="#f8f3e9"
-            className="memory-book"
-          >
-            {/* 1. 表紙 */}
-            <div className="album-leaf">
-              <CoverPage title={album.title} years={yearRange(detail)} />
-            </div>
-
-            {/* 2. Introduction */}
-            <div className="album-leaf">
-              <IntroductionPage description={album.description} />
-            </div>
-
-            {/* 3. Memories */}
-            {memories.map((memory, index) => (
-              <div className="album-leaf" key={memory.id}>
-                <MemoryPage memory={memory} pageNumber={firstMemoryPage + index} />
+          <div className="book-shift" ref={shiftRef}>
+            <HTMLFlipBook
+              ref={bookRef}
+              width={320}
+              height={460}
+              sizing="responsive"
+              minWidth={280}
+              maxWidth={640}
+              minHeight={400}
+              maxHeight={760}
+              usePortrait={true}
+              autoSize={true}
+              hardCovers={true}
+              flippingTime={1000}
+              drawShadow={true}
+              maxShadowOpacity={0.3}
+              foldCornerOnHover={true}
+              allowTouchScroll={false}
+              controls="none"
+              pageBackground="#f8f3e9"
+              className="memory-book"
+              onLoaded={syncShift}
+              onPageChange={syncShift}
+              onChangeOrientation={syncShift}
+              onTurnProgress={onTurnProgress}
+              onChangeState={({ state }) => {
+                if (state === "read") syncShift();
+              }}
+            >
+              {/* 1. 表紙 */}
+              <div className="album-leaf">
+                <CoverPage title={album.title} years={yearRange(detail)} />
               </div>
-            ))}
 
-            {/* 4. Messages */}
-            {messagePages.map((page, index) => (
-              <div className="album-leaf" key={page[0].id}>
-                <MessageCardsPage messages={page} pageNumber={firstMessagePage + index} onOpen={setOpenMessage} />
+              {/* 2. Introduction */}
+              <div className="album-leaf">
+                <IntroductionPage description={album.description} />
               </div>
-            ))}
 
-            {/* 5. Bouquet（参加者全員の写真の花束） */}
-            <div className="album-leaf">
-              <BouquetPage
-                pageNumber={bouquetPage}
-                bouquet={bouquet}
-                photos={detail.bouquet}
-                uploading={uploading}
-                canUpload={myPhotoCount < MAX_BOUQUET_PER_VIEWER && detail.bouquet.length < MAX_BOUQUET_UPLOADS}
-                myRemaining={MAX_BOUQUET_PER_VIEWER - myPhotoCount}
-                onSelectPhotos={addPhotos}
-              />
-            </div>
+              {/* 3. Memories */}
+              {memories.map((memory, index) => (
+                <div className="album-leaf" key={memory.id}>
+                  <MemoryPage memory={memory} pageNumber={firstMemoryPage + index} />
+                </div>
+              ))}
 
-            {/* 6. Special Thanks */}
-            <div className="album-leaf">
-              <ThanksPage pageNumber={specialThanksPage} />
-            </div>
+              {/* 4. Messages */}
+              {messagePages.map((page, index) => (
+                <div className="album-leaf" key={page[0].id}>
+                  <MessageCardsPage messages={page} pageNumber={firstMessagePage + index} onOpen={setOpenMessage} />
+                </div>
+              ))}
 
-            {/* 7. 裏表紙 */}
-            <div className="album-leaf">
-              <BackCoverPage />
-            </div>
-          </HTMLFlipBook>
+              {/* 5. Bouquet（参加者全員の写真の花束） */}
+              <div className="album-leaf">
+                <BouquetPage
+                  pageNumber={bouquetPage}
+                  bouquet={bouquet}
+                  photos={detail.bouquet}
+                  uploading={uploading}
+                  canUpload={myPhotoCount < MAX_BOUQUET_PER_VIEWER && detail.bouquet.length < MAX_BOUQUET_UPLOADS}
+                  myRemaining={MAX_BOUQUET_PER_VIEWER - myPhotoCount}
+                  onSelectPhotos={addPhotos}
+                />
+              </div>
+
+              {/* 6. Special Thanks */}
+              <div className="album-leaf">
+                <ThanksPage pageNumber={specialThanksPage} />
+              </div>
+
+              {/* 見開きで裏表紙が1枚で閉じるよう、ページ数が奇数のときは白紙を1枚はさむ。 */}
+              {needsBlankLeaf && (
+                <div className="album-leaf">
+                  <div className="album-leaf-inner blank-leaf" />
+                </div>
+              )}
+
+              {/* 7. 裏表紙 */}
+              <div className="album-leaf">
+                <BackCoverPage />
+              </div>
+            </HTMLFlipBook>
+          </div>
         </div>
 
         {exporting && <AlbumPdfSheet ref={pdfSheetRef} detail={detail} bouquetImageUrl={bouquet.imageUrl} />}

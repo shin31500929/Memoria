@@ -148,7 +148,8 @@
   }
 
   .header-caption {
-    font-size: 8px;
+    font-size: 9px;
+    letter-spacing: 1px;
   }
 
   .hero {
@@ -168,7 +169,7 @@
 
   .footer {
     padding: 0 7%;
-    font-size: 8px;
+    font-size: 9px;
     letter-spacing: 1px;
   }
 }

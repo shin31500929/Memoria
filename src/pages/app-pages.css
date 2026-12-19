@@ -50,6 +50,11 @@
   font-size: 12px;
 }
 
+.muted a {
+  color: #80664c;
+  text-underline-offset: 3px;
+}
+
 .panel {
   background: #fbf8f2;
   border: 1px solid #e3d9c8;
@@ -375,6 +380,7 @@
 
 .album-toolbar {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   align-items: center;
   gap: 20px;
@@ -396,7 +402,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: calc(10 * var(--px));
 }
 
 .bouquet-image {
@@ -421,13 +427,13 @@
 
 .bouquet-actions {
   display: flex;
-  gap: 8px;
+  gap: calc(8 * var(--px));
 }
 
 .bouquet-button {
-  height: 32px;
-  padding: 0 14px;
-  font-size: 11px;
+  min-height: 32px;
+  padding: 0 calc(14 * var(--px));
+  font-size: max(11px, calc(12 * var(--px)));
   letter-spacing: 1px;
   border: 1px solid #5b4939;
   background: transparent;
@@ -659,8 +665,36 @@
 }
 
 @media (max-width: 640px) {
+  .panel {
+    padding: 22px 18px;
+  }
+
+  .panel.narrow {
+    margin: 40px auto;
+  }
+
+  .dashboard,
+  .editor {
+    margin-top: 36px;
+  }
+
   .editor-form {
     flex-direction: column;
+    align-items: stretch;
+  }
+
+  /* 一覧の操作ボタンは、文字が詰まらないよう2段目に回す。 */
+  .editor-summary > div:first-of-type,
+  .editor-summary > img + div {
+    flex-basis: calc(100% - 80px);
+  }
+
+  .editor-item-actions {
+    margin-left: auto;
+  }
+
+  .album-toolbar {
+    gap: 12px;
   }
 
   .editor-photo {
@@ -690,4 +724,17 @@
 .editor-summary .role-badge {
   align-self: flex-start;
   width: fit-content;
+}
+
+/* タッチ操作の端末では、小さなボタンを指で押しやすい大きさにする。 */
+@media (pointer: coarse) {
+  .icon-button {
+    width: 40px;
+    height: 40px;
+  }
+
+  .primary-button.small,
+  .secondary-button.small {
+    height: 42px;
+  }
 }
