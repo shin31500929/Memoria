@@ -25,15 +25,12 @@ function MessageDialog({ message, onClose }: MessageDialogProps) {
         className="message-dialog"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="message-dialog-title"
+        aria-label={`${message.senderName}さんからのメッセージ`}
         onClick={(e) => e.stopPropagation()}
       >
         <button ref={closeRef} type="button" className="message-dialog-close" aria-label="閉じる" onClick={onClose}>
           ×
         </button>
-
-        <span className="section-label">A LETTER FROM</span>
-        <h2 id="message-dialog-title">{message.senderName}</h2>
 
         <div className="letter">
           <span className="letter-recipient">TO {message.recipientName.toUpperCase()},</span>

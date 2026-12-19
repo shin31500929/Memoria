@@ -41,7 +41,6 @@ function RegisterPage() {
       <section className="panel narrow">
         <p className="eyebrow">CREATE YOUR ACCOUNT</p>
         <h1 className="page-title">はじめまして</h1>
-        <p className="muted">アルバムに表示される名前を決めてください。</p>
 
         <form className="form" onSubmit={submit}>
           <label className="field">
