@@ -176,6 +176,53 @@ func (s *Service) Delete(ctx context.Context, albumID, viewerID string) error {
 	})
 }
 
+// InvitationPreview は参加前の確認画面に表示するプロジェクトの情報。
+type InvitationPreview struct {
+	Title         string `json:"title"`
+	HostName      string `json:"hostName"`
+	AlreadyMember bool   `json:"alreadyMember"`
+}
+
+// PreviewInvitation は招待コードが指すプロジェクトのタイトルとホスト名を返す（参加はしない）。
+func (s *Service) PreviewInvitation(ctx context.Context, viewerID, invitationCode string) (InvitationPreview, error) {
+	code, err := registration.NormalizeInvitationCode(invitationCode)
+	if err != nil {
+		return InvitationPreview{}, ErrInvitationInvalid
+	}
+	if !validID(viewerID) {
+		return InvitationPreview{}, ErrNotFound
+	}
+	var (
+		p         InvitationPreview
+		expiresAt time.Time
+		revokedAt *time.Time
+	)
+	err = s.pool.QueryRow(ctx, `
+		SELECT a.title,
+		       COALESCE((SELECT v.username FROM album_viewers h JOIN viewers v ON v.id = h.viewer_id
+		                 WHERE h.album_id = a.id AND h.role = 'host'), ''),
+		       EXISTS (SELECT 1 FROM album_viewers m WHERE m.album_id = a.id AND m.viewer_id = $2),
+		       i.expires_at, i.revoked_at
+		FROM album_invitations i
+		JOIN albums a ON a.id = i.album_id
+		WHERE i.code_hash = $1`,
+		registration.HashInvitationCode(s.invitationSecret, code), viewerID,
+	).Scan(&p.Title, &p.HostName, &p.AlreadyMember, &expiresAt, &revokedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return InvitationPreview{}, ErrInvitationInvalid
+	}
+	if err != nil {
+		return InvitationPreview{}, fmt.Errorf("failed to preview invitation: %w", err)
+	}
+	if revokedAt != nil {
+		return InvitationPreview{}, ErrInvitationInvalid
+	}
+	if !expiresAt.After(s.now()) {
+		return InvitationPreview{}, ErrInvitationExpired
+	}
+	return p, nil
+}
+
 // JoinResult は招待コードによる参加の結果。
 type JoinResult struct {
 	Album         Album `json:"album"`

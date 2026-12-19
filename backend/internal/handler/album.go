@@ -44,6 +44,7 @@ func (h *AlbumHandler) Register(g *gin.RouterGroup) {
 	g.GET("/albums", h.list)
 	g.POST("/albums", h.create)
 	g.POST("/albums/join", h.join)
+	g.POST("/albums/join/preview", h.previewJoin)
 	g.GET("/albums/:albumId", h.get)
 	g.PATCH("/albums/:albumId", h.update)
 	g.DELETE("/albums/:albumId", h.delete)
@@ -94,6 +95,28 @@ func (h *AlbumHandler) create(c *gin.Context) {
 
 type joinRequest struct {
 	InvitationCode string `json:"invitationCode"`
+}
+
+// previewJoin は参加前に、招待コードが指すプロジェクトのタイトルを返す。
+// 招待コードの総当たりに使えないよう、参加と同じレート制限をかける。
+func (h *AlbumHandler) previewJoin(c *gin.Context) {
+	if !requireJSON(c) {
+		return
+	}
+	if !h.joinLimiter.Allow("ip:"+c.ClientIP()) || !h.joinLimiter.Allow("viewer:"+ViewerID(c)) {
+		response.ErrorWithCode(c, http.StatusTooManyRequests, codeRateLimited, "Too many requests")
+		return
+	}
+	var req joinRequest
+	if !bindJSON(c, &req) {
+		return
+	}
+	preview, err := h.service.PreviewInvitation(c.Request.Context(), ViewerID(c), req.InvitationCode)
+	if err != nil {
+		writeAlbumError(c, err)
+		return
+	}
+	response.Success(c, http.StatusOK, "Invitation found", gin.H{"album": preview})
 }
 
 func (h *AlbumHandler) join(c *gin.Context) {

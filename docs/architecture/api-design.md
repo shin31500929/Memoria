@@ -183,6 +183,7 @@ Googleログイン後、未登録のユーザーはユーザー名を登録す�
 |---|---|---|---|
 | GET | /albums | ログイン | 参加しているプロジェクト一覧（`role`付き） |
 | POST | /albums | ログイン | プロジェクト作成。作成者がホストになる（1人20件まで） |
+| POST | /albums/join/preview | ログイン | 招待コードが指すプロジェクトのタイトル・ホスト名・参加済みかを返す（参加はしない） |
 | POST | /albums/join | ログイン | 招待コードで参加（ビュワー）。参加済みなら200、新規参加は201 |
 | GET | /albums/:albumId | 参加者 | 全ページの内容（album・memories・messages・bouquet） |
 | PATCH | /albums/:albumId | ホスト | タイトル・説明の更新 |
@@ -194,7 +195,7 @@ Googleログイン後、未登録のユーザーはユーザー名を登録す�
 | POST | /albums/:albumId/invitations | ホスト | 招待コード発行 `{ "expiresInDays": 7 }`（1〜30日、既定7日）。平文のコードはこのレスポンスでのみ返す |
 | DELETE | /albums/:albumId/invitations/:invitationId | ホスト | 招待コードを無効にする |
 
-`POST /albums/join`は接続元IP・ユーザーごとに10分間で20回までに制限する。
+`POST /albums/join`と`POST /albums/join/preview`は合わせて接続元IP・ユーザーごとに10分間で20回までに制限する。
 
 ## 7. ページ編集API（ホストのみ）
 

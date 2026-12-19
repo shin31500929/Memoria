@@ -61,6 +61,13 @@ export type Invitation = {
   createdAt: string;
 };
 
+/** 参加前に表示する、招待コードが指すプロジェクトの情報。 */
+export type InvitationPreview = {
+  title: string;
+  hostName: string;
+  alreadyMember: boolean;
+};
+
 export type IssuedInvitation = Invitation & { code: string };
 
 export type MemoryInput = {
