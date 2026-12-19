@@ -2,6 +2,7 @@
 export const BOUQUET_WIDTH = 1200;
 export const BOUQUET_HEIGHT = 1500;
 
+const PETAL_COLORS = ["#f3c6c8", "#f7e0b5", "#e6d3ef", "#f6cdb6", "#fbe3ec", "#dfe8cf"];
 const LEAF_COLORS = ["#8fa77a", "#7d9668", "#a3b88c"];
 const PAPER = "#eadcc4";
 const PAPER_SHADE = "#dccaa9";
@@ -12,6 +13,8 @@ type Flower = { x: number; y: number; r: number; index: number };
 export type BouquetOptions = {
   title: string;
   photoCount: number;
+  /** true にすると写真のまわりに花びらを描く。既定は false（写真だけ）。 */
+  petals?: boolean;
 };
 
 /** 写真を読み込む。同一オリジンの署名付きURLのため、canvasが汚染されずに書き出せる。 */
@@ -23,16 +26,6 @@ export function loadImage(url: string): Promise<HTMLImageElement | null> {
     img.onerror = () => resolve(null);
     img.src = url;
   });
-}
-
-/** 疑似乱数（同じ写真の並びなら毎回同じ形になるよう、シードから生成する）。 */
-function random(seed: number) {
-  let s = seed % 2147483647;
-  if (s <= 0) s += 2147483646;
-  return () => {
-    s = (s * 16807) % 2147483647;
-    return (s - 1) / 2147483646;
-  };
 }
 
 /**
@@ -102,34 +95,27 @@ function drawStems(ctx: CanvasRenderingContext2D, flowers: Flower[]) {
   ctx.restore();
 }
 
-function drawLeaves(ctx: CanvasRenderingContext2D, rand: () => number) {
+function drawPetals(ctx: CanvasRenderingContext2D, f: Flower) {
+  const petals = 10;
+  const color = PETAL_COLORS[f.index % PETAL_COLORS.length];
   ctx.save();
-  const leaves = 14;
-  for (let i = 0; i < leaves; i++) {
-    const t = i / (leaves - 1);
-    const angle = Math.PI * (1.05 + t * 0.9);
-    const x = BIND.x + Math.cos(angle) * (430 + rand() * 50);
-    const y = 600 + Math.sin(angle) * (360 + rand() * 40) * 0.9 + 140;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(angle + Math.PI / 2 + (rand() - 0.5) * 0.4);
-    ctx.fillStyle = LEAF_COLORS[i % LEAF_COLORS.length];
+  ctx.translate(f.x, f.y);
+  ctx.rotate(f.index * 0.7);
+  ctx.fillStyle = color;
+  ctx.shadowColor = "rgba(90, 70, 50, 0.18)";
+  ctx.shadowBlur = f.r * 0.15;
+  for (let i = 0; i < petals; i++) {
+    ctx.rotate((Math.PI * 2) / petals);
     ctx.beginPath();
-    ctx.ellipse(0, 0, 26, 78, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -f.r * 0.98, f.r * 0.36, f.r * 0.42, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = "rgba(255,255,255,0.35)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, -70);
-    ctx.lineTo(0, 70);
-    ctx.stroke();
-    ctx.restore();
   }
   ctx.restore();
 }
 
-function drawPhoto(ctx: CanvasRenderingContext2D, f: Flower, img: HTMLImageElement | null) {
-  const inner = f.r * 0.92;
+
+function drawPhoto(ctx: CanvasRenderingContext2D, f: Flower, img: HTMLImageElement | null, withPetals: boolean) {
+  const inner = f.r * (withPetals ? 0.86 : 0.92);
   ctx.save();
   ctx.beginPath();
   ctx.arc(f.x, f.y, inner, 0, Math.PI * 2);
@@ -252,14 +238,13 @@ export function drawBouquet(
   }
   const placeholders = images.length === 0 ? 7 : 0;
   const flowers = layoutFlowers(images.length || placeholders);
-  const rand = random(images.length * 7919 + 17);
 
   drawBackground(ctx);
   drawBackPaper(ctx);
-  drawLeaves(ctx, rand);
   drawStems(ctx, flowers);
   for (const f of flowers) {
-    drawPhoto(ctx, f, images[f.index] ?? null);
+    if (options.petals) drawPetals(ctx, f);
+    drawPhoto(ctx, f, images[f.index] ?? null, options.petals === true);
   }
   drawFrontPaper(ctx);
   drawRibbon(ctx);
