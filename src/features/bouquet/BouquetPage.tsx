@@ -1,36 +1,26 @@
 import { useRef } from "react";
-import { MAX_BOUQUET_PHOTOS } from "./composeBouquet";
+import type { BouquetPhoto } from "../../api/types";
+import BouquetStage from "./BouquetStage";
+import { BOUQUET_SLOTS } from "./composeBouquet";
+import type { useBouquet } from "./useBouquet";
 
 type BouquetPageProps = {
   pageNumber: number;
-  imageUrl: string;
-  rendering: boolean;
-  photoCount: number;
+  bouquet: ReturnType<typeof useBouquet>;
+  /** 花束に追加された写真（追加された順）。 */
+  photos: BouquetPhoto[];
   /** アップロード中の進み具合（例：「3/8」）。アップロード中でなければ空。 */
   uploading: string;
   canUpload: boolean;
-  /** 花束に追加された写真の総数（100枚を超えた分は次のページに並ぶ）。 */
-  totalPhotos: number;
   /** 自分があと何枚追加できるか。 */
   myRemaining: number;
   onSelectPhotos: (files: File[]) => void;
-  onDownload: () => void;
 };
 
-/** 最終ページ：参加者全員の写真で束ねた花束。 */
-function BouquetPage({
-  pageNumber,
-  imageUrl,
-  rendering,
-  photoCount,
-  uploading,
-  canUpload,
-  totalPhotos,
-  myRemaining,
-  onSelectPhotos,
-  onDownload,
-}: BouquetPageProps) {
+/** 最終ページ：参加者全員の写真で束ねた花束。写真をタップすると、順番待ちの写真と入れ替わる。 */
+function BouquetPage({ pageNumber, bouquet, photos, uploading, canUpload, myRemaining, onSelectPhotos }: BouquetPageProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const canPull = bouquet.waiting > 0;
 
   return (
     <div className="album-leaf-inner bouquet-content">
@@ -38,10 +28,17 @@ function BouquetPage({
       <span className="section-label">A BOUQUET FROM EVERYONE</span>
 
       <div className="bouquet-image">
-        {imageUrl ? (
-          <img src={imageUrl} alt={`${photoCount}枚の写真でできた花束`} />
+        {bouquet.rendering ? (
+          <span className="bouquet-loading">花束をつくっています…</span>
         ) : (
-          <span className="bouquet-loading">{rendering ? "花束をつくっています…" : ""}</span>
+          <BouquetStage
+            baseUrl={bouquet.baseUrl}
+            frontUrl={bouquet.frontUrl}
+            slots={bouquet.slots}
+            photos={photos}
+            canPull={canPull}
+            onPull={bouquet.pull}
+          />
         )}
       </div>
 
@@ -54,7 +51,7 @@ function BouquetPage({
         >
           {uploading ? `追加しています… ${uploading}` : "写真を追加"}
         </button>
-        <button type="button" className="bouquet-button" disabled={!imageUrl} onClick={onDownload}>
+        <button type="button" className="bouquet-button" disabled={!bouquet.imageUrl} onClick={bouquet.download}>
           画像を保存
         </button>
         <input
@@ -71,11 +68,12 @@ function BouquetPage({
         />
       </div>
       <p className="bouquet-remaining">
-        {myRemaining <= 0
-          ? "あなたが追加できる写真は10枚までです。"
-          : totalPhotos >= MAX_BOUQUET_PHOTOS
-            ? `花束は${MAX_BOUQUET_PHOTOS}枚でいっぱいです。これから追加する写真は、次のページに並びます（あなたはあと${myRemaining}枚）。`
-            : `花束にはあと${MAX_BOUQUET_PHOTOS - totalPhotos}枚入ります。あなたはあと${myRemaining}枚追加できます。`}
+        {canPull
+          ? `花束には${BOUQUET_SLOTS}枚まで咲きます。写真をタップすると、待っている写真（あと${bouquet.waiting}枚）と入れ替わります。`
+          : photos.length < BOUQUET_SLOTS
+            ? `花束にはあと${BOUQUET_SLOTS - photos.length}枚咲きます。`
+            : `花束は${BOUQUET_SLOTS}枚でいっぱいです。これから追加する写真は、花を抜くと順番に咲きます。`}
+        {myRemaining > 0 ? `あなたはあと${myRemaining}枚追加できます。` : "あなたが追加できる写真は10枚までです。"}
       </p>
     </div>
   );

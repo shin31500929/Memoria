@@ -644,35 +644,100 @@
   color: #968674;
 }
 
-/* 花束に入りきらなかった写真のページ（3列×4段）。 */
-.gallery-content {
-  display: flex;
-  flex-direction: column;
+
+/* 花束：土台の絵・写真・手前の包み紙を重ねる。 */
+.bouquet-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1200 / 1500;
+  max-height: 100%;
+  margin: 0 auto;
 }
 
-.gallery-grid {
-  list-style: none;
+.bouquet-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  user-select: none;
+}
+
+.bouquet-layer.front {
+  z-index: 2;
+}
+
+.bouquet-photo {
+  position: absolute;
+  z-index: 1;
+  aspect-ratio: 1;
   padding: 0;
-  margin: 18px 0 0;
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  border: 0.15em solid #fffdf8;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #fffaf2;
+  font-size: 4px;
+  cursor: default;
 }
 
-.gallery-grid li {
-  min-width: 0;
-  min-height: 0;
-  padding: 4px;
-  background: #fffdf8;
-  box-shadow: 0 3px 8px rgba(69, 52, 35, 0.12);
+.bouquet-photo.pullable {
+  cursor: pointer;
 }
 
-.gallery-grid img {
+.bouquet-photo img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
+  pointer-events: none;
+}
+
+/* 抜かれた花：軽く上に投げられ、落ち始めてすぐに消える。 */
+.bouquet-photo.flying {
+  z-index: 3;
+  pointer-events: none;
+  animation: bouquet-toss 0.75s cubic-bezier(0.3, 0.6, 0.4, 1) forwards;
+}
+
+/* 空いたマスに、次の花が咲く。 */
+.bouquet-photo.appear {
+  animation: bouquet-bloom 0.5s 0.35s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+
+@keyframes bouquet-toss {
+  0% {
+    transform: translateY(0) rotate(0) scale(1);
+    opacity: 1;
+  }
+  45% {
+    transform: translateY(-70%) rotate(-12deg) scale(1.08);
+    opacity: 1;
+  }
+  60% {
+    transform: translateY(-62%) rotate(-16deg) scale(1.06);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(-20%) rotate(-24deg) scale(1);
+    opacity: 0;
+  }
+}
+
+@keyframes bouquet-bloom {
+  from {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bouquet-photo.flying,
+  .bouquet-photo.appear {
+    animation-duration: 0.01s;
+    animation-delay: 0s;
+  }
 }

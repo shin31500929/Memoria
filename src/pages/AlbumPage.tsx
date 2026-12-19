@@ -1,5 +1,5 @@
 import HTMLFlipBook from "@gullabs/react-flipbook";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import "./AlbumPage.css";
 
@@ -11,10 +11,9 @@ import { useAuth } from "../auth/AuthContext";
 import SiteHeader from "../components/SiteHeader";
 import { BackCoverPage, CoverPage, IntroductionPage, ThanksPage, yearRange } from "../features/album/BookPages";
 import BouquetPage from "../features/bouquet/BouquetPage";
-import { MAX_BOUQUET_PHOTOS, MAX_BOUQUET_UPLOADS } from "../features/bouquet/composeBouquet";
+import { MAX_BOUQUET_UPLOADS } from "../features/bouquet/composeBouquet";
 import { useBouquet } from "../features/bouquet/useBouquet";
 import MemoryPage from "../features/gallery/MemoryPage";
-import PhotoGalleryPage, { galleryPages } from "../features/gallery/PhotoGalleryPage";
 import MessageCardsPage, { MESSAGE_CARDS_PER_PAGE } from "../features/messages/MessageCardsPage";
 import MessageDialog from "../features/messages/MessageDialog";
 import AlbumPdfSheet from "../features/pdf/AlbumPdfSheet";
@@ -47,9 +46,8 @@ function AlbumPage() {
     void load();
   }, [load]);
 
-  // 花束には先に追加された100枚までを使い、残りは次の「MORE MEMORIES」ページに並べる。
-  const bouquetPhotos = useMemo(() => (detail?.bouquet ?? []).slice(0, MAX_BOUQUET_PHOTOS), [detail?.bouquet]);
-  const bouquet = useBouquet(bouquetPhotos, detail?.album.title ?? "");
+  // 花束には60枚まで表示し、残りは順番待ち（花を抜くと入れ替わる）。
+  const bouquet = useBouquet(detail?.bouquet ?? [], detail?.album.title ?? "");
 
   // PDF 書き出し：ボタンを押すと画面の外に全ページを描画し、描画後に PDF にする。
   const [exporting, setExporting] = useState(false);
@@ -145,8 +143,7 @@ function AlbumPage() {
     messagePages.push(messages.slice(i, i + MESSAGE_CARDS_PER_PAGE));
   }
   const bouquetPage = firstMessagePage + messagePages.length;
-  const extraPages = galleryPages(detail.bouquet.slice(MAX_BOUQUET_PHOTOS));
-  const specialThanksPage = bouquetPage + 1 + extraPages.length;
+  const specialThanksPage = bouquetPage + 1;
   const myPhotoCount = detail.bouquet.filter((p) => p.uploadedBy.id === viewer?.id).length;
 
   return (
@@ -235,24 +232,14 @@ function AlbumPage() {
             <div className="album-leaf">
               <BouquetPage
                 pageNumber={bouquetPage}
-                imageUrl={bouquet.imageUrl}
-                rendering={bouquet.rendering}
-                photoCount={bouquetPhotos.length}
+                bouquet={bouquet}
+                photos={detail.bouquet}
                 uploading={uploading}
                 canUpload={myPhotoCount < MAX_BOUQUET_PER_VIEWER && detail.bouquet.length < MAX_BOUQUET_UPLOADS}
-                totalPhotos={detail.bouquet.length}
                 myRemaining={MAX_BOUQUET_PER_VIEWER - myPhotoCount}
                 onSelectPhotos={addPhotos}
-                onDownload={bouquet.download}
               />
             </div>
-
-            {/* 5'. 花束に入りきらなかった写真 */}
-            {extraPages.map((photos, index) => (
-              <div className="album-leaf" key={photos[0].id}>
-                <PhotoGalleryPage photos={photos} pageNumber={bouquetPage + 1 + index} />
-              </div>
-            ))}
 
             {/* 6. Special Thanks */}
             <div className="album-leaf">

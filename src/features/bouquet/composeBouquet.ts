@@ -8,7 +8,7 @@ const PAPER = "#eadcc4";
 const PAPER_SHADE = "#dccaa9";
 const RIBBON = "#b0855c";
 
-type Flower = { x: number; y: number; r: number; index: number };
+export type Flower = { x: number; y: number; r: number; index: number };
 
 export type BouquetOptions = {
   title: string;
@@ -56,23 +56,22 @@ function hexCells(s: number): Cell[] {
   return cells;
 }
 
-/** 花束のマスの数の目安。写真がこれより少ないうちは、空いたマスに花が咲いている。 */
+/** 花束に一度に表示する写真の数（マスの数）。写真がこれより少ないうちは、空いたマスに花が咲いている。 */
 export const BOUQUET_SLOTS = 60;
-/** 花束に入る写真の上限。これを超えた写真は、花束の次の「MORE MEMORIES」ページに並べる。 */
-export const MAX_BOUQUET_PHOTOS = 100;
-/** 1プロジェクトに追加できる写真の上限（バックエンドと同じ値）。 */
+/** 1プロジェクトに追加できる写真の上限（バックエンドと同じ値）。60枚を超えた写真は順番待ちになる。 */
 export const MAX_BOUQUET_UPLOADS = 300;
 
+let slotCache: Flower[] | null = null;
+
 /**
- * 写真を六角形のマス目に並べる。マスは60個（写真が60枚を超えたら枚数分）用意し、
- * 中心に近いマスから写真を置く。写真のないマスには花を置く（fillers）。
- * 最初は花だけの花束で、写真が増えるほど花が写真に置き換わっていく。
+ * 花束の60個のマス。六角形のマス目のうち中心に近い順に並べ、index をマスの番号とする。
+ * 写真はマス番号の小さい順（中心から）に入っていく。
  */
-export function layoutBouquet(count: number): { flowers: Flower[]; fillers: Flower[] } {
-  const n = Math.min(Math.max(count, BOUQUET_SLOTS), MAX_BOUQUET_PHOTOS);
+export function bouquetSlots(): Flower[] {
+  if (slotCache) return slotCache;
   let s = 300;
   let cells = hexCells(s);
-  while (cells.length < n && s > 20) {
+  while (cells.length < BOUQUET_SLOTS && s > 20) {
     s *= 0.97;
     cells = hexCells(s);
   }
@@ -81,13 +80,17 @@ export function layoutBouquet(count: number): { flowers: Flower[]; fillers: Flow
   const dist = (c: Cell) => ((c.x - cx) / rx) ** 2 + ((c.y - cy) / ry) ** 2;
   cells.sort((a, b) => dist(a) - dist(b));
   const r = (s / 2) * PHOTO_FILL;
-  const toFlower = (c: Cell, index: number): Flower => ({ x: c.x, y: c.y, r, index });
-  const flowers = cells.slice(0, count).map(toFlower);
-  // 花のマスは、写真の上限を超える分を除いて、マス目の外側の余りも含めて全部埋める。
-  const fillers = cells.slice(count).map((c, i) => toFlower(c, count + i));
+  slotCache = cells.slice(0, BOUQUET_SLOTS).map((c, index) => ({ x: c.x, y: c.y, r, index }));
+  return slotCache;
+}
+
+/** count 枚の写真を中心のマスから置いたときの、写真のマス（flowers）と花のマス（fillers）。 */
+export function layoutBouquet(count: number): { flowers: Flower[]; fillers: Flower[] } {
+  const slots = bouquetSlots();
+  const n = Math.min(Math.max(count, 0), BOUQUET_SLOTS);
   // 奥（上）から手前（下）へ描画する。
-  flowers.sort((a, b) => a.y - b.y);
-  return { flowers, fillers };
+  const flowers = slots.slice(0, n).sort((a, b) => a.y - b.y);
+  return { flowers, fillers: slots.slice(n) };
 }
 
 /** 写真の配置だけを返す。 */
@@ -320,29 +323,55 @@ function truncate(text: string, max: number) {
   return chars.length > max ? chars.slice(0, max - 1).join("") + "…" : text;
 }
 
+function prepare(canvas: HTMLCanvasElement) {
+  canvas.width = BOUQUET_WIDTH;
+  canvas.height = BOUQUET_HEIGHT;
+  return canvas.getContext("2d");
+}
+
+/** 写真のあるマス（occupied[マス番号] が true）と、ないマスに分ける。 */
+function splitSlots(occupied: boolean[]) {
+  const slots = bouquetSlots();
+  const flowers = slots.filter((f) => occupied[f.index]).sort((a, b) => a.y - b.y);
+  const fillers = slots.filter((f) => !occupied[f.index]);
+  return { flowers, fillers };
+}
+
+/** 花束の土台（背景・包み紙の奥・茎・最後列の花・写真のないマスの花）を描く。写真は描かない。 */
+export function drawBouquetBase(canvas: HTMLCanvasElement, occupied: boolean[]) {
+  const ctx = prepare(canvas);
+  if (!ctx) return;
+  const { flowers, fillers } = splitSlots(occupied);
+  drawBackground(ctx);
+  drawBackPaper(ctx);
+  drawStems(ctx, flowers);
+  drawRimFlowers(ctx, bouquetSlots());
+  drawFlowerBed(ctx, fillers);
+}
+
+/** 花束の手前（包み紙・リボン・文字）を透明な背景に描く。写真の上に重ねる。 */
+export function drawBouquetFront(canvas: HTMLCanvasElement, options: BouquetOptions) {
+  const ctx = prepare(canvas);
+  if (!ctx) return;
+  drawFrontPaper(ctx);
+  drawRibbon(ctx);
+  drawCaption(ctx, options);
+}
+
 /**
- * 写真の花束をcanvasに描画する。
- * imagesは表示順の写真（読み込みに失敗した写真はnull）。写真がない場合は空の花束を描く。
+ * 写真の花束を1枚の画像として描く（保存・PDF用）。
+ * images[マス番号] がそのマスの写真。null や範囲外のマスには花を描く。
  */
 export function drawBouquet(
   canvas: HTMLCanvasElement,
   images: (HTMLImageElement | null)[],
   options: BouquetOptions,
 ) {
-  canvas.width = BOUQUET_WIDTH;
-  canvas.height = BOUQUET_HEIGHT;
+  const occupied = bouquetSlots().map((f) => Boolean(images[f.index]));
+  drawBouquetBase(canvas, occupied);
   const ctx = canvas.getContext("2d");
-  if (!ctx) {
-    return;
-  }
-  const { flowers, fillers } = layoutBouquet(Math.min(images.length, MAX_BOUQUET_PHOTOS));
-
-  drawBackground(ctx);
-  drawBackPaper(ctx);
-  drawStems(ctx, flowers);
-  drawRimFlowers(ctx, flowers);
-  drawFlowerBed(ctx, fillers);
-  for (const f of flowers) {
+  if (!ctx) return;
+  for (const f of splitSlots(occupied).flowers) {
     drawPhoto(ctx, f, images[f.index] ?? null);
   }
   drawFrontPaper(ctx);

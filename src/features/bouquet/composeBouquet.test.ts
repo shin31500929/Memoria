@@ -17,16 +17,16 @@ describe("layoutFlowers", () => {
     }
   });
 
-  it("shrinks flowers as photos increase", () => {
-    // 60枚までは同じマス目（空いたマスは花）、それを超えるとマスが小さくなる。
+  it("always uses the same 60 slots", () => {
+    // マス目は常に60個。写真の数によって大きさは変わらない。
     expect(layoutFlowers(3)[0].r).toBe(layoutFlowers(60)[0].r);
-    expect(layoutFlowers(100)[0].r).toBeLessThan(layoutFlowers(60)[0].r);
+    expect(layoutFlowers(100)).toHaveLength(60);
   });
 
   it("fills every empty slot with a flower", () => {
     const empty = layoutBouquet(0);
     expect(empty.flowers).toHaveLength(0);
-    expect(empty.fillers.length).toBeGreaterThanOrEqual(60);
+    expect(empty.fillers).toHaveLength(60);
     const some = layoutBouquet(20);
     expect(some.flowers.length + some.fillers.length).toBe(empty.fillers.length);
   });
