@@ -1,14 +1,10 @@
 import { Link, useNavigate } from "react-router-dom";
-import { startGoogleLogin } from "../api/client";
-import { useAuth } from "../auth/AuthContext";
 import SiteHeader from "../components/SiteHeader";
 import "./LegalPage.css";
 
 //コンポーネントの定義
 function LandingPage() {
-  const { status } = useAuth();
   const navigate = useNavigate();
-  const loggedIn = status === "authenticated";
 
   return (
     <main className="landing">
@@ -30,14 +26,9 @@ function LandingPage() {
             私たちが一緒に過ごした時間を、一冊の本に。
           </p>
 
-          {/* ログイン済みならプロジェクト一覧へ、未ログインならGoogleログインへ */}
-          <button
-            type="button"
-            className="open-button"
-            disabled={status === "loading"}
-            onClick={() => (loggedIn ? navigate("/albums") : startGoogleLogin())}
-          >
-            <span>{loggedIn ? "マイプロジェクトへ" : "Googleではじめる"}</span>
+          {/* トップはログイン必須のため、常にプロジェクト一覧へ */}
+          <button type="button" className="open-button" onClick={() => navigate("/albums")}>
+            <span>マイプロジェクトへ</span>
             <span className="arrow">→</span>
           </button>
 
@@ -55,21 +46,6 @@ function LandingPage() {
               <span>みんなの写真が最後のページで一つの花束に</span>
             </li>
           </ol>
-        </div>
-
-        <div className="hero-visual">
-          <div className="photo-frame">
-            <div className="photo-placeholder">
-              <span className="photo-label">OUR MEMORIES</span>
-              <span className="photo-symbol">✳</span>
-              <span className="photo-date">2026 — 2027</span>
-            </div>
-
-            <p className="photo-caption">The days we will never forget.</p>
-          </div>
-
-          <span className="decor decor-one">✳</span>
-          <span className="decor decor-two">✦</span>
         </div>
 
         <span className="vertical-text">A BOOK OF OUR MEMORIES</span>

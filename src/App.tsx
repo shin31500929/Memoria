@@ -12,10 +12,25 @@ import RegisterPage from "./pages/RegisterPage";
 function App() {
   return (
     <Routes>
-      <Route path="/" element={<LandingPage />} />
+      <Route
+        path="/"
+        element={
+          <RequireLogin>
+            <LandingPage />
+          </RequireLogin>
+        }
+      />
+      {/* ログイン不要なのは、ログイン画面・Google ログイン直後の初回登録画面・規約類のみ */}
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
-      <Route path="/join" element={<JoinPage />} />
+      <Route
+        path="/join"
+        element={
+          <RequireLogin>
+            <JoinPage />
+          </RequireLogin>
+        }
+      />
       <Route path="/privacy" element={<PrivacyPolicyPage />} />
       <Route path="/terms" element={<TermsPage />} />
       <Route
