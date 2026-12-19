@@ -5,51 +5,14 @@
   color: #44382d;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow-x: hidden;
 }
 
-.album-header {
-  height: 76px;
-  padding: 0 8%;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border-bottom: 1px solid #ded5c6;
-}
-
-.album-brand {
-  font-family: Georgia, serif;
-  font-size: 28px;
-  color: #44382d;
-  text-decoration: none;
-  background: none;
-  border: none;
-  cursor: pointer;
-}
-
-.album-brand span {
-  color: #aa8760;
-}
-
-.album-header p,
 .album-eyebrow,
-.section-label,
-.page-number,
-.page-footer,
-.cover-small,
-.cover-year,
-.cover p,
-.album-status,
-.album-footer,
-.back-cover > p,
-.back-cover > span {
+.album-footer {
   font-family: Arial, sans-serif;
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 2px;
-}
-
-.album-header p {
-  color: #968674;
 }
 
 .album-main {
@@ -57,34 +20,35 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 45px 20px 30px;
+  padding: 40px 20px 30px;
 }
 
 .album-heading {
   text-align: center;
-  margin-bottom: 35px;
+  margin-bottom: 28px;
 }
 
-.album-eyebrow,
-.section-label {
-  color: #a18462;
+.album-eyebrow {
+  color: #86694a;
 }
 
 .album-heading h1 {
   font-family: Georgia, serif;
-  font-size: 38px;
+  font-size: clamp(28px, 4vw, 38px);
   font-weight: 400;
   margin: 10px 0;
   color: #44382d;
+  overflow-wrap: anywhere;
 }
 
-.album-heading > p {
-  font-size: 12px;
-  color: #968674;
-}
-
+/*
+ * 本の大きさ：横幅いっぱいに広げつつ、本の高さが画面の高さに収まるようにする。
+ * 見開き（2ページ）の縦横比は 640:460。最低でも 560px（見開きになる幅）は確保し、
+ * 画面がそれより狭いスマホ縦向きでは 1ページ表示になる。
+ */
 .book-area {
-  width: min(100%, 850px);
+  --book-max-height: calc(100svh - 120px);
+  width: min(100%, 1180px, max(560px, calc(var(--book-max-height) * 640 / 460)));
   display: flex;
   justify-content: center;
   align-items: center;
@@ -92,23 +56,56 @@
   padding: 10px 0;
 }
 
+/* 表紙・裏表紙だけが見えているときは、本を半ページずらして中央に置く。 */
+.book-shift {
+  width: 100%;
+  transition: transform 0.6s cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+
+.book-shift[data-shift="cover"] {
+  transform: translateX(-25%);
+}
+
+.book-shift[data-shift="back-cover"] {
+  transform: translateX(25%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .book-shift {
+    transition: none;
+  }
+}
+
 .memory-book {
   margin: 0 auto;
   filter: drop-shadow(0 18px 30px rgba(54, 40, 26, 0.28));
 }
 
+/*
+ * 本のページの中身は、ページの幅に合わせて文字や余白を拡大・縮小する。
+ * --px は「幅 380px のページでの 1px」。スマホでも PC でも同じ見た目の比率になる。
+ */
+@property --px {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 1px;
+}
+
 .album-leaf {
   background: #f8f3e9;
   color: #44382d;
+  container-type: inline-size;
 }
 
 .album-leaf-inner {
+  --px: calc(100cqw / 380);
   height: 100%;
   width: 100%;
   position: relative;
   overflow: hidden;
-  padding: 38px 32px;
+  padding: calc(38 * var(--px)) calc(32 * var(--px));
   box-sizing: border-box;
+  font-size: calc(13 * var(--px));
   background:
     radial-gradient(
       ellipse at center,
@@ -116,6 +113,21 @@
       transparent 80%
     ),
     #f8f3e9;
+}
+
+/* ページ番号や英字の見出し。小さくなりすぎないよう下限を設ける。 */
+.section-label,
+.page-number,
+.page-footer,
+.thanks-footer,
+.cover-small,
+.cover-year,
+.cover p,
+.back-cover > p,
+.back-cover > span {
+  font-family: Arial, sans-serif;
+  font-size: max(10px, calc(11 * var(--px)));
+  letter-spacing: 0.2em;
 }
 
 .cover,
@@ -127,37 +139,38 @@
   justify-content: center;
   align-items: center;
   text-align: center;
-  border: 9px solid #493a2d;
+  border: calc(9 * var(--px)) solid #493a2d;
   outline: 1px solid rgba(222, 201, 160, 0.5);
-  outline-offset: -17px;
+  outline-offset: calc(-17 * var(--px));
 }
 
 .cover-small {
-  color: #d8c6a7;
+  color: #e2d2b6;
 }
 
 .cover h2 {
   font-family: Georgia, serif;
-  font-size: 46px;
+  font-size: calc(46 * var(--px));
   font-weight: 400;
   font-style: italic;
-  margin: 22px 0;
+  margin: calc(22 * var(--px)) 0;
+  overflow-wrap: anywhere;
 }
 
 .cover-decoration {
-  font-size: 54px;
+  font-size: calc(54 * var(--px));
   color: #c8a77a;
-  margin-bottom: 20px;
+  margin-bottom: calc(20 * var(--px));
 }
 
 .cover p {
-  color: #d8c6a7;
+  color: #e2d2b6;
 }
 
 .cover-year {
   position: absolute;
-  bottom: 45px;
-  color: #d8c6a7;
+  bottom: calc(45 * var(--px));
+  color: #e2d2b6;
 }
 
 .introduction,
@@ -170,13 +183,14 @@
 
 .page-number {
   position: absolute;
-  top: 20px;
-  right: 22px;
-  color: #a18462;
+  top: calc(20 * var(--px));
+  right: calc(22 * var(--px));
+  color: #86694a;
 }
 
 .section-label {
-  margin-top: 20px;
+  margin-top: calc(18 * var(--px));
+  color: #86694a;
 }
 
 .introduction h2,
@@ -184,83 +198,73 @@
 .messages-content h2 {
   font-family: Georgia, serif;
   font-weight: 400;
-  font-size: 34px;
+  font-size: calc(34 * var(--px));
   line-height: 1.25;
-  margin: 35px 0 20px;
+  margin: calc(35 * var(--px)) 0 calc(20 * var(--px));
 }
 
 .small-divider {
-  width: 38px;
+  width: calc(38 * var(--px));
   height: 1px;
   background: #b89b75;
-  margin: 0 0 30px;
+  margin: 0 0 calc(30 * var(--px));
 }
 
 .introduction > p,
 .thanks-content > p {
-  font-size: 12px;
-  line-height: 2.2;
-  color: #827568;
-  margin: 0 0 18px;
+  font-size: max(12px, calc(13 * var(--px)));
+  line-height: 2.1;
+  color: #74675a;
+  margin: 0 0 calc(18 * var(--px));
 }
 
 .page-footer {
   margin-top: auto;
-  color: #a18462;
+  color: #86694a;
 }
 
 .memory-content h2 {
-  font-size: 29px;
-  margin: 24px 0;
+  font-size: calc(29 * var(--px));
+  margin: calc(20 * var(--px)) 0;
+  overflow-wrap: anywhere;
 }
 
+/* 写真は残りの高さに合わせて伸び縮みさせ、キャプションと本文まで1ページに収める。 */
 .memory-photo {
   width: 100%;
-  aspect-ratio: 4 / 5;
+  flex: 1 1 auto;
+  min-height: 35%;
   display: block;
-  align-items: center;
-  justify-content: center;
-  color: #fff8ed;
-  font-family: Arial, sans-serif;
-  font-size: 10px;
-  letter-spacing: 3px;
   box-shadow: 0 8px 18px rgba(65, 48, 30, 0.12);
   object-fit: cover;
-}
-
-.photo-one {
-  background: linear-gradient(145deg, #c5b69c, #8f8068);
-}
-
-.photo-two {
-  background: linear-gradient(145deg, #bca58c, #79634e);
-}
-
-.photo-three {
-  background: linear-gradient(145deg, #b6b6a0, #777d6b);
 }
 
 .photo-caption {
   text-align: center;
   font-family: Georgia, serif;
-  font-size: 11px;
+  font-size: max(11px, calc(12 * var(--px)));
   font-style: italic;
-  color: #a18462;
-  margin: 18px 0 12px;
+  color: #86694a;
+  margin: calc(14 * var(--px)) 0 calc(6 * var(--px));
 }
 
 .memory-description {
   text-align: center;
-  font-size: 11px;
-  line-height: 2;
-  color: #827568;
+  font-size: max(11px, calc(12 * var(--px)));
+  line-height: 1.9;
+  color: #74675a;
+  margin: calc(10 * var(--px)) 0 0;
+  flex-shrink: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .messages-content h2 {
-  font-size: 29px;
-  margin: 25px 0;
+  font-size: calc(29 * var(--px));
+  margin: calc(25 * var(--px)) 0;
 }
 
+/* 手紙（メッセージのダイアログと PDF で使う）。 */
 .letter {
   border: 1px solid #ded2be;
   padding: 20px 18px;
@@ -272,8 +276,8 @@
 
 .letter > span {
   font-family: Georgia, serif;
-  font-size: 10px;
-  color: #a18462;
+  font-size: 11px;
+  color: #86694a;
   letter-spacing: 1.5px;
 }
 
@@ -282,20 +286,12 @@
 }
 
 .letter .letter-content {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 2;
   margin: 12px 0 20px;
   color: #706052;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-}
-
-.letter .letter-sign {
-  font-family: Georgia, serif;
-  font-style: italic;
-  text-align: right;
-  color: #a18462;
-  margin: 12px 0 18px;
 }
 
 .letter .message-sender {
@@ -310,51 +306,44 @@
 }
 
 .thanks-symbol {
-  font-size: 54px;
+  font-size: calc(54 * var(--px));
   color: #b89b75;
-  margin: 55px 0 15px;
+  margin: calc(55 * var(--px)) 0 calc(15 * var(--px));
 }
 
 .thanks-content h2,
 .back-cover h2 {
   font-family: Georgia, serif;
-  font-size: 42px;
+  font-size: calc(42 * var(--px));
   font-weight: 400;
   font-style: italic;
-  margin: 10px 0 30px;
+  margin: calc(10 * var(--px)) 0 calc(30 * var(--px));
 }
 
 .thanks-footer {
   margin-top: auto;
-  font-size: 9px;
-  letter-spacing: 2px;
-  color: #a18462;
+  color: #86694a;
 }
 
 .back-cover-decoration {
-  font-size: 45px;
+  font-size: calc(45 * var(--px));
   color: #c8a77a;
-  margin-bottom: 30px;
+  margin-bottom: calc(30 * var(--px));
+}
+
+.back-cover > p {
+  color: #e2d2b6;
 }
 
 .back-cover h2 {
-  font-size: 32px;
+  font-size: calc(32 * var(--px));
   line-height: 1.4;
 }
 
 .back-cover > span {
   position: absolute;
-  bottom: 45px;
-  color: #d8c6a7;
-}
-
-.album-status {
-  width: min(100%, 850px);
-  display: flex;
-  justify-content: space-between;
-  color: #a49481;
-  margin-top: 28px;
-  font-size: 9px;
+  bottom: calc(45 * var(--px));
+  color: #e2d2b6;
 }
 
 .album-footer {
@@ -364,57 +353,21 @@
   justify-content: space-between;
   align-items: center;
   border-top: 1px solid #ded5c6;
-  color: #a49481;
-}
-
-[data-flipbook-controls] button {
-  background: #5b4939;
-  color: #f5f1e8;
-  border: none;
-  border-radius: 2px;
-  padding: 8px 12px;
-  cursor: pointer;
-}
-
-[data-flipbook-controls] button:hover {
-  background: #80664c;
+  color: #8f7f6c;
 }
 
 @media (max-width: 768px) {
-  .album-header {
-    height: 65px;
-    padding: 0 7%;
-  }
-
   .album-main {
-    padding: 35px 12px 25px;
+    padding: 28px 12px 25px;
   }
 
   .album-heading {
-    margin-bottom: 25px;
-  }
-
-  .album-heading h1 {
-    font-size: 32px;
-  }
-
-  .book-area {
-    width: 100%;
-  }
-
-  .album-leaf-inner {
-    padding: 30px 25px;
-  }
-
-  .album-status {
-    padding: 0 8px;
-    font-size: 7px;
-    letter-spacing: 1px;
+    margin-bottom: 20px;
   }
 
   .album-footer {
     padding: 0 7%;
-    font-size: 8px;
+    font-size: 10px;
     letter-spacing: 1px;
   }
 }
@@ -429,14 +382,14 @@
 .message-cards {
   list-style: none;
   padding: 0;
-  margin: 18px 0 14px;
+  margin: calc(16 * var(--px)) 0 calc(14 * var(--px));
   flex: 1;
   min-height: 0;
   /* 1ページを 2列×4段の8枠に分ける。 */
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-template-rows: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  gap: calc(8 * var(--px));
 }
 
 .message-cards > li {
@@ -448,12 +401,12 @@
   position: relative;
   width: 100%;
   height: 100%;
-  padding: 0 12px;
+  padding: 0 calc(13 * var(--px));
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: flex-start;
-  gap: 4px;
+  gap: calc(4 * var(--px));
   text-align: left;
   background: #fffdf8;
   border: 1px solid #ded2be;
@@ -468,7 +421,7 @@
 .message-card::before {
   content: "";
   position: absolute;
-  inset: 5px;
+  inset: calc(5 * var(--px));
   border: 1px dashed #e6dac6;
   pointer-events: none;
 }
@@ -482,15 +435,15 @@
 
 .message-card-label {
   font-family: Arial, sans-serif;
-  font-size: 6px;
-  letter-spacing: 1.5px;
-  color: #a18462;
+  font-size: max(8px, calc(8 * var(--px)));
+  letter-spacing: 0.15em;
+  color: #86694a;
 }
 
 .message-card-name {
   max-width: 100%;
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 14px;
+  font-size: max(13px, calc(16 * var(--px)));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -498,9 +451,9 @@
 
 .message-card-seal {
   position: absolute;
-  right: 9px;
-  top: 8px;
-  font-size: 13px;
+  right: calc(10 * var(--px));
+  top: calc(9 * var(--px));
+  font-size: calc(14 * var(--px));
   color: #b0855c;
 }
 
@@ -560,18 +513,6 @@
 .pdf-sheet .pdf-page {
   width: 480px;
   height: 690px;
-}
-
-.pdf-sheet .album-leaf-inner {
-  padding: 48px 42px;
-}
-
-/* PDF では写真の高さを残りの余白に合わせ、説明文まで1ページに収める。 */
-.pdf-sheet .memory-photo {
-  aspect-ratio: auto;
-  flex: 1 1 auto;
-  min-height: 0;
-  object-fit: cover;
 }
 
 /* SVG の飾り記号（components/Marks.tsx）。文字と同じように並べる。 */
@@ -637,11 +578,11 @@
 }
 
 .bouquet-remaining {
-  margin: 8px 0 0;
+  margin: calc(6 * var(--px)) 0 0;
   text-align: center;
-  font-size: 9px;
+  font-size: max(10px, calc(10.5 * var(--px)));
   line-height: 1.6;
-  color: #968674;
+  color: #7f705f;
 }
 
 
