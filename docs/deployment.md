@@ -26,7 +26,6 @@ Memoriaは、フロントエンド（Vite）とAPI（Go）を1つのDockerイメ
    - プライバシーポリシー: `https://<本番ドメイン>/privacy`
    - 利用規約: `https://<本番ドメイン>/terms`
    - 承認済みドメイン: `<本番ドメイン>`
-   `src/pages/LegalPage.tsx` の運営者名・お問い合わせ先を実際の値に差し替えてからデプロイすること。
 
 ### 2.2 Cloudflare R2
 

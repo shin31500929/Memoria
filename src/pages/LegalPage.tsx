@@ -3,9 +3,6 @@ import { Link } from "react-router-dom";
 import SiteHeader from "../components/SiteHeader";
 import "./LegalPage.css";
 
-// 公開前に運営者情報へ差し替える。
-const OPERATOR = "【運営者名】";
-const CONTACT = "【お問い合わせ先メールアドレス】";
 const ENACTED = "2026年12月19日";
 
 function LegalLayout({ eyebrow, title, children }: { eyebrow: string; title: string; children: ReactNode }) {
@@ -29,7 +26,7 @@ export function PrivacyPolicyPage() {
   return (
     <LegalLayout eyebrow="PRIVACY POLICY" title="プライバシーポリシー">
       <p>
-        {OPERATOR}（以下「運営者」）は、Memoria（以下「本サービス」）における利用者の情報を、以下のとおり取り扱います。
+        Memoria（以下「本サービス」）の運営者（以下「運営者」）は、本サービスにおける利用者の情報を、以下のとおり取り扱います。
       </p>
 
       <h2>1. 取得する情報</h2>
@@ -53,7 +50,7 @@ export function PrivacyPolicyPage() {
         <li>本人確認とログイン状態の維持</li>
         <li>プロジェクトの作成・編集・閲覧、招待、花束画像の作成など本サービスの機能の提供</li>
         <li>不正利用の防止、障害対応、セキュリティの確保</li>
-        <li>お問い合わせへの対応</li>
+        <li>利用者からの問い合わせへの対応</li>
       </ul>
 
       <h2>3. 公開範囲</h2>
@@ -73,7 +70,7 @@ export function PrivacyPolicyPage() {
 
       <h2>6. 保存期間と削除</h2>
       <p>
-        ログイン用のトークンは最長30日で失効します。ホストがプロジェクトを削除すると、そのプロジェクトの写真・文章・メッセージは削除されます。アカウントと関連データの削除を希望する場合は、下記のお問い合わせ先までご連絡ください。
+        ログイン用のトークンは最長30日で失効します。ホストがプロジェクトを削除すると、そのプロジェクトの写真・文章・メッセージは削除されます。アカウントと関連データの削除を希望する場合は、運営者までご連絡ください。
       </p>
 
       <h2>7. Googleユーザーデータの取り扱い</h2>
@@ -87,9 +84,6 @@ export function PrivacyPolicyPage() {
 
       <h2>8. 改定</h2>
       <p>本ポリシーを改定する場合は、本ページで告知します。</p>
-
-      <h2>9. お問い合わせ</h2>
-      <p>{CONTACT}</p>
     </LegalLayout>
   );
 }
@@ -98,7 +92,7 @@ export function TermsPage() {
   return (
     <LegalLayout eyebrow="TERMS OF SERVICE" title="利用規約">
       <p>
-        この利用規約（以下「本規約」）は、{OPERATOR}（以下「運営者」）が提供するMemoria（以下「本サービス」）の利用条件を定めるものです。利用者は、本規約に同意したうえで本サービスを利用するものとします。
+        この利用規約（以下「本規約」）は、Memoria（以下「本サービス」）の運営者（以下「運営者」）が提供する本サービス（以下「本サービス」）の利用条件を定めるものです。利用者は、本規約に同意したうえで本サービスを利用するものとします。
       </p>
 
       <h2>第1条（アカウント）</h2>
@@ -151,9 +145,6 @@ export function TermsPage() {
 
       <h2>第9条（準拠法・管轄）</h2>
       <p>本規約は日本法に準拠し、本サービスに関する紛争は運営者の所在地を管轄する裁判所を専属的合意管轄とします。</p>
-
-      <h2>お問い合わせ</h2>
-      <p>{CONTACT}</p>
     </LegalLayout>
   );
 }
