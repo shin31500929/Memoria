@@ -220,6 +220,44 @@ func TestJoinExpiredInvitation(t *testing.T) {
 	}
 }
 
+func TestPreviewInvitation(t *testing.T) {
+	svc, pool, _ := newTestService(t)
+	ctx := context.Background()
+	host := createViewer(t, pool, "host")
+	viewer := createViewer(t, pool, "viewer")
+	a, err := svc.Create(ctx, host, AlbumInput{Title: "卒業アルバム"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM albums WHERE id = $1`, a.ID) })
+	inv, err := svc.CreateInvitation(ctx, a.ID, host, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	p, err := svc.PreviewInvitation(ctx, viewer, inv.Code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Title != "卒業アルバム" || p.HostName == "" || p.AlreadyMember {
+		t.Fatalf("unexpected preview: %+v", p)
+	}
+	// プレビューでは参加しない。
+	if _, err := svc.Get(ctx, a.ID, viewer); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("preview must not join: %v", err)
+	}
+	if p, err := svc.PreviewInvitation(ctx, host, inv.Code); err != nil || !p.AlreadyMember {
+		t.Fatalf("host preview: %+v %v", p, err)
+	}
+	if _, err := svc.PreviewInvitation(ctx, viewer, "ZZZZZZZZ"); !errors.Is(err, ErrInvitationInvalid) {
+		t.Fatalf("unknown code: %v", err)
+	}
+	svc.now = func() time.Time { return time.Now().Add(2 * time.Hour) }
+	if _, err := svc.PreviewInvitation(ctx, viewer, inv.Code); !errors.Is(err, ErrInvitationExpired) {
+		t.Fatalf("expired code: %v", err)
+	}
+}
+
 func TestValidationErrors(t *testing.T) {
 	svc, pool, _ := newTestService(t)
 	host := createViewer(t, pool, "host")
@@ -228,4 +266,3 @@ func TestValidationErrors(t *testing.T) {
 		t.Fatalf("empty title: %v", err)
 	}
 }
-

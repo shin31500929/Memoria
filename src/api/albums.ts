@@ -3,6 +3,7 @@ import type {
   Album,
   AlbumDetail,
   BouquetPhoto,
+  InvitationPreview,
   Invitation,
   IssuedInvitation,
   Member,
@@ -31,6 +32,9 @@ export const leaveAlbum = (albumId: string) =>
 
 export const joinAlbum = (invitationCode: string) =>
   api<{ album: Album; alreadyMember: boolean }>("/albums/join", { json: { invitationCode } });
+
+export const previewInvitation = (invitationCode: string) =>
+  api<{ album: InvitationPreview }>("/albums/join/preview", { json: { invitationCode } }).then((d) => d.album);
 
 export const listMembers = (albumId: string) =>
   api<{ members: Member[] }>(`/albums/${albumId}/members`).then((d) => d.members);
