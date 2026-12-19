@@ -56,21 +56,6 @@ function LandingPage() {
           </ol>
         </div>
 
-        <div className="hero-visual">
-          <div className="photo-frame">
-            <div className="photo-placeholder">
-              <span className="photo-label">OUR MEMORIES</span>
-              <span className="photo-symbol">✳</span>
-              <span className="photo-date">2026 — 2027</span>
-            </div>
-
-            <p className="photo-caption">The days we will never forget.</p>
-          </div>
-
-          <span className="decor decor-one">✳</span>
-          <span className="decor decor-two">✦</span>
-        </div>
-
         <span className="vertical-text">A BOOK OF OUR MEMORIES</span>
       </section>
 
