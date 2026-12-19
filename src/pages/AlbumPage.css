@@ -540,3 +540,28 @@
   color: #80664c;
   cursor: pointer;
 }
+
+/* PDF 書き出し用のページ。画面の外に描画する。 */
+.pdf-sheet {
+  position: fixed;
+  top: 0;
+  left: -10000px;
+  pointer-events: none;
+}
+
+.pdf-sheet .pdf-page {
+  width: 480px;
+  height: 690px;
+}
+
+.pdf-sheet .album-leaf-inner {
+  padding: 48px 42px;
+}
+
+/* PDF では写真の高さを残りの余白に合わせ、説明文まで1ページに収める。 */
+.pdf-sheet .memory-photo {
+  aspect-ratio: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  object-fit: cover;
+}

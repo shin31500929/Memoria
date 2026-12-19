@@ -1,5 +1,5 @@
 import HTMLFlipBook from "@gullabs/react-flipbook";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import "./AlbumPage.css";
 
@@ -9,24 +9,17 @@ import { preparePhoto } from "../api/photo";
 import type { AlbumDetail, Message } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import SiteHeader from "../components/SiteHeader";
+import { BackCoverPage, CoverPage, IntroductionPage, ThanksPage, yearRange } from "../features/album/BookPages";
 import BouquetPage from "../features/bouquet/BouquetPage";
 import { useBouquet } from "../features/bouquet/useBouquet";
 import MemoryPage from "../features/gallery/MemoryPage";
 import MessageCardsPage, { MESSAGE_CARDS_PER_PAGE } from "../features/messages/MessageCardsPage";
 import MessageDialog from "../features/messages/MessageDialog";
+import AlbumPdfSheet from "../features/pdf/AlbumPdfSheet";
+import { exportAlbumPdf } from "../features/pdf/exportAlbumPdf";
 
 /** 1人が花束に追加できる写真の上限（バックエンドと同じ値）。 */
 const MAX_BOUQUET_PER_VIEWER = 10;
-
-function yearRange(detail: AlbumDetail): string {
-  const years = detail.memories.map((m) => Number(m.date.slice(0, 4))).filter(Boolean);
-  if (years.length === 0) {
-    return String(new Date(detail.album.createdAt).getFullYear());
-  }
-  const min = Math.min(...years);
-  const max = Math.max(...years);
-  return min === max ? String(min) : `${min} — ${max}`;
-}
 
 function AlbumPage() {
   const { albumId = "" } = useParams();
@@ -52,6 +45,24 @@ function AlbumPage() {
   }, [load]);
 
   const bouquet = useBouquet(detail?.bouquet ?? [], detail?.album.title ?? "");
+
+  // PDF 書き出し：ボタンを押すと画面の外に全ページを描画し、描画後に PDF にする。
+  const [exporting, setExporting] = useState(false);
+  const pdfSheetRef = useRef<HTMLDivElement>(null);
+  const albumTitle = detail?.album.title ?? "memoria";
+  useEffect(() => {
+    if (!exporting || !pdfSheetRef.current) return;
+    const root = pdfSheetRef.current;
+    void (async () => {
+      try {
+        await exportAlbumPdf(root, `${albumTitle}.pdf`);
+      } catch {
+        setNotice("PDFを作成できませんでした。時間をおいて再度お試しください。");
+      } finally {
+        setExporting(false);
+      }
+    })();
+  }, [exporting, albumTitle]);
 
   const addPhoto = async (file: File) => {
     setNotice("");
@@ -132,6 +143,17 @@ function AlbumPage() {
             <Link to="/albums" className="text-button">
               ← マイプロジェクト
             </Link>
+            <button
+              type="button"
+              className="secondary-button small"
+              disabled={exporting || bouquet.rendering}
+              onClick={() => {
+                setNotice("");
+                setExporting(true);
+              }}
+            >
+              {exporting ? "PDFを作成中…" : "PDFで保存"}
+            </button>
             {isHost ? (
               <Link to={`/albums/${album.id}/edit`} className="secondary-button small">
                 編集・招待
@@ -161,54 +183,18 @@ function AlbumPage() {
             maxShadowOpacity={0.3}
             foldCornerOnHover={true}
             allowTouchScroll={false}
-            controls="visible"
-            controlLabels={{
-              previous: "前のページ",
-              next: "次のページ",
-            }}
+            controls="none"
             pageBackground="#f8f3e9"
             className="memory-book"
           >
             {/* 1. 表紙 */}
             <div className="album-leaf">
-              <div className="album-leaf-inner cover">
-                <span className="cover-small">A COLLECTION OF</span>
-                <h2>{album.title}</h2>
-                <div className="cover-decoration">✳</div>
-                <p>OUR PRECIOUS DAYS</p>
-                <span className="cover-year">{yearRange(detail)}</span>
-              </div>
+              <CoverPage title={album.title} years={yearRange(detail)} />
             </div>
 
             {/* 2. Introduction */}
             <div className="album-leaf">
-              <div className="album-leaf-inner introduction">
-                <span className="page-number">01</span>
-                <span className="section-label">INTRODUCTION</span>
-                <h2>
-                  To the days
-                  <br />
-                  we shared.
-                </h2>
-                <div className="small-divider" />
-                {album.description ? (
-                  <p className="introduction-text">{album.description}</p>
-                ) : (
-                  <>
-                    <p>
-                      何気ない日常も、
-                      <br />
-                      かけがえのない時間も。
-                    </p>
-                    <p>
-                      ここに残したのは、
-                      <br />
-                      私たちが一緒に過ごした証。
-                    </p>
-                  </>
-                )}
-                <span className="page-footer">WITH LOVE, ALWAYS.</span>
-              </div>
+              <IntroductionPage description={album.description} />
             </div>
 
             {/* 3. Memories */}
@@ -241,40 +227,17 @@ function AlbumPage() {
 
             {/* 6. Special Thanks */}
             <div className="album-leaf">
-              <div className="album-leaf-inner thanks-content">
-                <span className="page-number">{String(specialThanksPage).padStart(2, "0")}</span>
-                <span className="section-label">SPECIAL THANKS</span>
-                <div className="thanks-symbol">✳</div>
-                <h2>Thank you.</h2>
-                <p>
-                  出会ってくれてありがとう。
-                  <br />
-                  一緒に歩んでくれてありがとう。
-                </p>
-                <p>
-                  これから先も、
-                  <br />
-                  それぞれの場所で輝けますように。
-                </p>
-                <span className="thanks-footer">OUR STORY CONTINUES.</span>
-              </div>
+              <ThanksPage pageNumber={specialThanksPage} />
             </div>
 
             {/* 7. 裏表紙 */}
             <div className="album-leaf">
-              <div className="album-leaf-inner back-cover">
-                <div className="back-cover-decoration">✳</div>
-                <p>THE END OF THIS BOOK</p>
-                <h2>
-                  Forever
-                  <br />
-                  in our hearts.
-                </h2>
-                <span>MEMORIA</span>
-              </div>
+              <BackCoverPage />
             </div>
           </HTMLFlipBook>
         </div>
+
+        {exporting && <AlbumPdfSheet ref={pdfSheetRef} detail={detail} bouquetImageUrl={bouquet.imageUrl} />}
 
         {openMessage && <MessageDialog message={openMessage} onClose={closeMessage} />}
 
