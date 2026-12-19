@@ -1,13 +1,9 @@
 import { useNavigate } from "react-router-dom";
-import { startGoogleLogin } from "../api/client";
-import { useAuth } from "../auth/AuthContext";
 import SiteHeader from "../components/SiteHeader";
 
 //コンポーネントの定義
 function LandingPage() {
-  const { status } = useAuth();
   const navigate = useNavigate();
-  const loggedIn = status === "authenticated";
 
   return (
     <main className="landing">
@@ -29,14 +25,9 @@ function LandingPage() {
             私たちが一緒に過ごした時間を、一冊の本に。
           </p>
 
-          {/* ログイン済みならプロジェクト一覧へ、未ログインならGoogleログインへ */}
-          <button
-            type="button"
-            className="open-button"
-            disabled={status === "loading"}
-            onClick={() => (loggedIn ? navigate("/albums") : startGoogleLogin())}
-          >
-            <span>{loggedIn ? "マイプロジェクトへ" : "Googleではじめる"}</span>
+          {/* トップはログイン必須のため、常にプロジェクト一覧へ */}
+          <button type="button" className="open-button" onClick={() => navigate("/albums")}>
+            <span>マイプロジェクトへ</span>
             <span className="arrow">→</span>
           </button>
 

@@ -8,7 +8,7 @@ function SiteHeader({ caption = "A COLLECTION OF MEMORIES" }: { caption?: string
 
   return (
     <header className="header">
-      <Link to={status === "authenticated" ? "/albums" : "/"} className="brand">
+      <Link to={status === "authenticated" ? "/albums" : "/login"} className="brand">
         memoria<span>.</span>
       </Link>
 
@@ -20,7 +20,7 @@ function SiteHeader({ caption = "A COLLECTION OF MEMORIES" }: { caption?: string
             className="text-button"
             onClick={async () => {
               await logout();
-              navigate("/");
+              navigate("/login");
             }}
           >
             ログアウト
