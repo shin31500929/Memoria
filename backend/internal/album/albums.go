@@ -117,7 +117,7 @@ func (s *Service) Get(ctx context.Context, albumID, viewerID string) (Detail, er
 	if d.Memories, err = s.listMemories(ctx, albumID); err != nil {
 		return Detail{}, err
 	}
-	if d.Messages, err = s.listMessages(ctx, albumID); err != nil {
+	if d.Messages, err = s.listMessages(ctx, albumID, viewerID, a.Role); err != nil {
 		return Detail{}, err
 	}
 	if d.Bouquet, err = s.listBouquet(ctx, albumID, viewerID, a.Role); err != nil {
@@ -181,6 +181,8 @@ type InvitationPreview struct {
 	Title         string `json:"title"`
 	HostName      string `json:"hostName"`
 	AlreadyMember bool   `json:"alreadyMember"`
+	// GuestName はゲスト用の招待コードの場合のゲストの名前（メンバー用は空）。
+	GuestName string `json:"guestName"`
 }
 
 // PreviewInvitation は招待コードが指すプロジェクトのタイトルとホスト名を返す（参加はしない）。
@@ -193,21 +195,23 @@ func (s *Service) PreviewInvitation(ctx context.Context, viewerID, invitationCod
 		return InvitationPreview{}, ErrNotFound
 	}
 	var (
-		p         InvitationPreview
-		expiresAt time.Time
-		revokedAt *time.Time
+		p           InvitationPreview
+		expiresAt   time.Time
+		revokedAt   *time.Time
+		guestViewer *string
 	)
 	err = s.pool.QueryRow(ctx, `
 		SELECT a.title,
 		       COALESCE((SELECT v.username FROM album_viewers h JOIN viewers v ON v.id = h.viewer_id
 		                 WHERE h.album_id = a.id AND h.role = 'host'), ''),
 		       EXISTS (SELECT 1 FROM album_viewers m WHERE m.album_id = a.id AND m.viewer_id = $2),
-		       i.expires_at, i.revoked_at
+		       i.expires_at, i.revoked_at, COALESCE(g.name, ''), g.viewer_id::text
 		FROM album_invitations i
 		JOIN albums a ON a.id = i.album_id
+		LEFT JOIN album_guests g ON g.id = i.guest_id
 		WHERE i.code_hash = $1`,
 		registration.HashInvitationCode(s.invitationSecret, code), viewerID,
-	).Scan(&p.Title, &p.HostName, &p.AlreadyMember, &expiresAt, &revokedAt)
+	).Scan(&p.Title, &p.HostName, &p.AlreadyMember, &expiresAt, &revokedAt, &p.GuestName, &guestViewer)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return InvitationPreview{}, ErrInvitationInvalid
 	}
@@ -220,6 +224,10 @@ func (s *Service) PreviewInvitation(ctx context.Context, viewerID, invitationCod
 	if !expiresAt.After(s.now()) {
 		return InvitationPreview{}, ErrInvitationExpired
 	}
+	// ゲスト用のコードは、すでに別の人がそのゲストとして参加していれば使えない。
+	if guestViewer != nil && *guestViewer != viewerID {
+		return InvitationPreview{}, ErrInvitationInvalid
+	}
 	return p, nil
 }
 
@@ -229,7 +237,9 @@ type JoinResult struct {
 	AlreadyMember bool  `json:"alreadyMember"`
 }
 
-// Join は招待コードを検証し、ビュワーとしてプロジェクトに参加する。
+// Join は招待コードを検証し、プロジェクトに参加する。
+// メンバー用のコードではビュワー、ゲスト用のコードではそのゲストとして参加する。
+// すでに参加している場合はロールを変えない。
 func (s *Service) Join(ctx context.Context, viewerID, invitationCode string) (JoinResult, error) {
 	code, err := registration.NormalizeInvitationCode(invitationCode)
 	if err != nil {
@@ -244,13 +254,14 @@ func (s *Service) Join(ctx context.Context, viewerID, invitationCode string) (Jo
 			albumID   string
 			expiresAt time.Time
 			revokedAt *time.Time
+			guestID   *string
 		)
 		err := tx.QueryRow(ctx, `
-			SELECT album_id::text, expires_at, revoked_at
+			SELECT album_id::text, expires_at, revoked_at, guest_id::text
 			FROM album_invitations WHERE code_hash = $1
 			FOR SHARE`,
 			registration.HashInvitationCode(s.invitationSecret, code),
-		).Scan(&albumID, &expiresAt, &revokedAt)
+		).Scan(&albumID, &expiresAt, &revokedAt, &guestID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrInvitationInvalid
 		}
@@ -264,13 +275,34 @@ func (s *Service) Join(ctx context.Context, viewerID, invitationCode string) (Jo
 			return ErrInvitationExpired
 		}
 
+		newRole := RoleViewer
+		if guestID != nil {
+			var linked *string
+			err := tx.QueryRow(ctx, `
+				SELECT viewer_id::text FROM album_guests WHERE id = $1 FOR UPDATE`, *guestID,
+			).Scan(&linked)
+			if err != nil {
+				return fmt.Errorf("failed to find guest: %w", err)
+			}
+			if linked != nil && *linked != viewerID {
+				return ErrInvitationInvalid
+			}
+			newRole = RoleGuest
+		}
+
 		tag, err := tx.Exec(ctx, `
-			INSERT INTO album_viewers (album_id, viewer_id, role) VALUES ($1, $2, 'viewer')
-			ON CONFLICT (album_id, viewer_id) DO NOTHING`, albumID, viewerID)
+			INSERT INTO album_viewers (album_id, viewer_id, role) VALUES ($1, $2, $3)
+			ON CONFLICT (album_id, viewer_id) DO NOTHING`, albumID, viewerID, newRole)
 		if err != nil {
 			return fmt.Errorf("failed to join album: %w", err)
 		}
 		result.AlreadyMember = tag.RowsAffected() == 0
+		if guestID != nil && !result.AlreadyMember {
+			if _, err := tx.Exec(ctx, `
+				UPDATE album_guests SET viewer_id = $2 WHERE id = $1`, *guestID, viewerID); err != nil {
+				return fmt.Errorf("failed to link guest: %w", err)
+			}
+		}
 		result.Album, err = s.getAlbum(ctx, tx, albumID, viewerID)
 		return err
 	})
@@ -291,7 +323,7 @@ func (s *Service) Leave(ctx context.Context, albumID, viewerID string) error {
 		if err != nil {
 			return fmt.Errorf("failed to leave album: %w", err)
 		}
-		return nil
+		return unlinkGuest(ctx, tx, albumID, viewerID)
 	})
 }
 
@@ -320,7 +352,16 @@ func (s *Service) Members(ctx context.Context, albumID, viewerID string) ([]Memb
 	return members, rows.Err()
 }
 
-// RemoveMember はビュワーをプロジェクトから外す（ホストのみ）。
+// unlinkGuest はゲストとして参加していたユーザーとゲストの紐付けを外す（コードを再び使えるようにする）。
+func unlinkGuest(ctx context.Context, tx pgx.Tx, albumID, viewerID string) error {
+	if _, err := tx.Exec(ctx, `
+		UPDATE album_guests SET viewer_id = NULL WHERE album_id = $1 AND viewer_id = $2`, albumID, viewerID); err != nil {
+		return fmt.Errorf("failed to unlink guest: %w", err)
+	}
+	return nil
+}
+
+// RemoveMember はビュワー・ゲストをプロジェクトから外す（ホストのみ）。
 func (s *Service) RemoveMember(ctx context.Context, albumID, viewerID, memberID string) error {
 	if !validID(memberID) {
 		return ErrNotFound
@@ -330,7 +371,7 @@ func (s *Service) RemoveMember(ctx context.Context, albumID, viewerID, memberID 
 			return err
 		}
 		tag, err := tx.Exec(ctx, `
-			DELETE FROM album_viewers WHERE album_id = $1 AND viewer_id = $2 AND role = 'viewer'`,
+			DELETE FROM album_viewers WHERE album_id = $1 AND viewer_id = $2 AND role IN ('viewer', 'guest')`,
 			albumID, memberID)
 		if err != nil {
 			return fmt.Errorf("failed to remove member: %w", err)
@@ -338,11 +379,11 @@ func (s *Service) RemoveMember(ctx context.Context, albumID, viewerID, memberID 
 		if tag.RowsAffected() == 0 {
 			return ErrNotFound
 		}
-		return nil
+		return unlinkGuest(ctx, tx, albumID, memberID)
 	})
 }
 
-// CreateInvitation は招待コードを発行する（ホストのみ）。平文のコードはこの戻り値でのみ返す。
+// CreateInvitation はメンバー用の招待コードを発行する（ホストのみ）。平文のコードはこの戻り値でのみ返す。
 func (s *Service) CreateInvitation(ctx context.Context, albumID, viewerID string, ttl time.Duration) (IssuedInvitation, error) {
 	if ttl <= 0 {
 		ttl = DefaultInvitationTTL
@@ -359,7 +400,7 @@ func (s *Service) CreateInvitation(ctx context.Context, albumID, viewerID string
 		var active int
 		if err := tx.QueryRow(ctx, `
 			SELECT COUNT(*) FROM album_invitations
-			WHERE album_id = $1 AND revoked_at IS NULL AND expires_at > $2`, albumID, now,
+			WHERE album_id = $1 AND guest_id IS NULL AND revoked_at IS NULL AND expires_at > $2`, albumID, now,
 		).Scan(&active); err != nil {
 			return fmt.Errorf("failed to count invitations: %w", err)
 		}
@@ -383,14 +424,14 @@ func (s *Service) CreateInvitation(ctx context.Context, albumID, viewerID string
 	return issued, err
 }
 
-// Invitations は発行済みの招待コードの一覧を返す（ホストのみ）。
+// Invitations は発行済みのメンバー用招待コードの一覧を返す（ホストのみ）。ゲスト用はGuestsで返す。
 func (s *Service) Invitations(ctx context.Context, albumID, viewerID string) ([]Invitation, error) {
 	if err := requireHost(ctx, s.pool, albumID, viewerID, false); err != nil {
 		return nil, err
 	}
 	rows, err := s.pool.Query(ctx, `
 		SELECT id::text, expires_at, revoked_at, created_at
-		FROM album_invitations WHERE album_id = $1
+		FROM album_invitations WHERE album_id = $1 AND guest_id IS NULL
 		ORDER BY created_at DESC LIMIT 50`, albumID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list invitations: %w", err)

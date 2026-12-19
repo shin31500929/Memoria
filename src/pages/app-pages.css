@@ -246,6 +246,12 @@
   color: #f5f1e8;
 }
 
+.role-badge.guest {
+  border-color: #c9a98a;
+  background: #f6ebe0;
+  color: #8a5f3e;
+}
+
 .status-badge.active {
   border-color: #7d9668;
   color: #5d7549;
@@ -623,6 +629,25 @@
   text-overflow: ellipsis;
 }
 
+.simple-list li.guest-item {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.guest-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.guest-row strong {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+}
+
 .danger-zone {
   border-color: #e6c8c0;
 }
@@ -660,4 +685,9 @@
   .landing-steps li span {
     grid-column: 2;
   }
+}
+
+.editor-summary .role-badge {
+  align-self: flex-start;
+  width: fit-content;
 }

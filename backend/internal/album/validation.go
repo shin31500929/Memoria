@@ -70,7 +70,15 @@ func (in MessageInput) clean() (MessageInput, error) {
 	if in.SenderName, err = cleanText("senderName", in.SenderName, true, MaxNameLength, false); err != nil {
 		return in, err
 	}
-	if in.RecipientName, err = cleanText("recipientName", in.RecipientName, true, MaxNameLength, false); err != nil {
+	if in.GuestID != nil && *in.GuestID == "" {
+		in.GuestID = nil
+	}
+	if in.GuestID != nil {
+		if !validID(*in.GuestID) {
+			return in, &ValidationError{Field: "guestId", Message: "宛先のゲストが見つかりません"}
+		}
+		in.RecipientName = ""
+	} else if in.RecipientName, err = cleanText("recipientName", in.RecipientName, true, MaxNameLength, false); err != nil {
 		return in, err
 	}
 	if in.Content, err = cleanText("content", in.Content, true, MaxMessageLength, true); err != nil {
@@ -80,6 +88,12 @@ func (in MessageInput) clean() (MessageInput, error) {
 		return in, err
 	}
 	return in, nil
+}
+
+func (in GuestInput) clean() (GuestInput, error) {
+	var err error
+	in.Name, err = cleanText("name", in.Name, true, MaxNameLength, false)
+	return in, err
 }
 
 // photoExtension は検証済みのContent-Typeに対応する拡張子を返す。

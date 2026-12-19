@@ -1,4 +1,5 @@
-export type Role = "host" | "viewer";
+/** host: 作成者 / viewer: メンバー用コードで参加（全メッセージを閲覧）/ guest: ゲスト用コードで参加（自分宛てと宛先なしのみ） */
+export type Role = "host" | "viewer" | "guest";
 
 export type Viewer = {
   id: string;
@@ -30,9 +31,24 @@ export type Message = {
   sortOrder: number;
   senderName: string;
   recipientName: string;
+  /** 宛先のゲスト。null は宛先なし（全員に表示）。 */
+  guestId: string | null;
   content: string;
   signature: string;
 };
+
+/** ホストが登録したゲスト（メッセージを贈る相手）。 */
+export type Guest = {
+  id: string;
+  name: string;
+  /** ゲスト用の招待コードで参加したユーザーの名前（未参加は空）。 */
+  joinedUsername: string;
+  /** 有効なゲスト用招待コードの期限。 */
+  codeExpiresAt: string | null;
+  createdAt: string;
+};
+
+export type GuestCode = { code: string; expiresAt: string };
 
 export type BouquetPhoto = {
   id: string;
@@ -66,6 +82,8 @@ export type InvitationPreview = {
   title: string;
   hostName: string;
   alreadyMember: boolean;
+  /** ゲスト用の招待コードの場合のゲストの名前。 */
+  guestName: string;
 };
 
 export type IssuedInvitation = Invitation & { code: string };
@@ -80,6 +98,10 @@ export type MemoryInput = {
 export type MessageInput = {
   senderName: string;
   recipientName: string;
+  /** 指定すると宛名はゲストの名前になる。 */
+  guestId: string | null;
   content: string;
   signature: string;
 };
+
+export const roleLabels: Record<Role, string> = { host: "ホスト", viewer: "ビュワー", guest: "ゲスト" };

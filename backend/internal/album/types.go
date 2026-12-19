@@ -15,6 +15,9 @@ const (
 	RoleHost Role = "host"
 	// RoleViewer は招待コードで参加したユーザー。閲覧と花束写真の投稿ができる。
 	RoleViewer Role = "viewer"
+	// RoleGuest はゲスト用の招待コードで参加したユーザー（メッセージを贈る相手）。
+	// 自分宛てと宛先なしのメッセージだけを閲覧でき、花束写真の投稿ができる。
+	RoleGuest Role = "guest"
 )
 
 // 入力値の上限。
@@ -29,7 +32,8 @@ const (
 	MaxHostedAlbums      = 20
 	MaxMemoriesPerAlbum  = 100
 	MaxMessagesPerAlbum  = 100
-	MaxBouquetPerAlbum   = 300 // 花束に載るのは先頭100枚。残りはフロントの別ページに並べる
+	MaxBouquetPerAlbum   = 300 // 花束に咲くのは60枚まで。残りはフロントの待ち行列で入れ替える
+	MaxGuestsPerAlbum    = 100
 	MaxBouquetPerViewer  = 10
 	MaxActiveInvitations = 20
 	DefaultInvitationTTL = 7 * 24 * time.Hour
@@ -50,6 +54,8 @@ var (
 	ErrHostCannotLeave   = errors.New("album: host cannot leave")
 	ErrInvalidOrder      = errors.New("album: invalid order")
 	ErrUnsupportedPhoto  = errors.New("album: unsupported photo")
+	// ErrGuestInUse はメッセージの宛先になっているゲストを削除しようとしたこと。
+	ErrGuestInUse = errors.New("album: guest is a message recipient")
 )
 
 // ValidationError は入力値の検証エラー。Fieldは対象の項目名。
@@ -89,8 +95,26 @@ type Message struct {
 	SortOrder     int    `json:"sortOrder"`
 	SenderName    string `json:"senderName"`
 	RecipientName string `json:"recipientName"`
-	Content       string `json:"content"`
-	Signature     string `json:"signature"`
+	// GuestID は宛先のゲスト。nilは宛先なし（全員に表示）。
+	GuestID   *string `json:"guestId"`
+	Content   string  `json:"content"`
+	Signature string  `json:"signature"`
+}
+
+// Guest はホストが登録したゲスト（メッセージを贈る相手）。
+type Guest struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// JoinedUsername はゲスト用の招待コードで参加したユーザーの名前（未参加は空）。
+	JoinedUsername string `json:"joinedUsername"`
+	// CodeExpiresAt は有効なゲスト用招待コードの期限（なければnil）。
+	CodeExpiresAt *time.Time `json:"codeExpiresAt"`
+	CreatedAt     time.Time  `json:"createdAt"`
+}
+
+// GuestInput はゲストの登録・更新の入力。
+type GuestInput struct {
+	Name string `json:"name"`
 }
 
 // Person は参加者の公開情報。
@@ -158,9 +182,11 @@ type MemoryInput struct {
 }
 
 // MessageInput はメッセージの作成・更新の入力。
+// GuestIDを指定した場合、宛名はゲストの名前になる（RecipientNameは使わない）。
 type MessageInput struct {
-	SenderName    string `json:"senderName"`
-	RecipientName string `json:"recipientName"`
-	Content       string `json:"content"`
-	Signature     string `json:"signature"`
+	SenderName    string  `json:"senderName"`
+	RecipientName string  `json:"recipientName"`
+	GuestID       *string `json:"guestId"`
+	Content       string  `json:"content"`
+	Signature     string  `json:"signature"`
 }
