@@ -11,6 +11,7 @@ import { useAuth } from "../auth/AuthContext";
 import SiteHeader from "../components/SiteHeader";
 import { BackCoverPage, CoverPage, IntroductionPage, ThanksPage, yearRange } from "../features/album/BookPages";
 import BouquetPage from "../features/bouquet/BouquetPage";
+import { MAX_BOUQUET_PHOTOS } from "../features/bouquet/composeBouquet";
 import { useBouquet } from "../features/bouquet/useBouquet";
 import MemoryPage from "../features/gallery/MemoryPage";
 import MessageCardsPage, { MESSAGE_CARDS_PER_PAGE } from "../features/messages/MessageCardsPage";
@@ -26,7 +27,8 @@ function AlbumPage() {
   const navigate = useNavigate();
   const [detail, setDetail] = useState<AlbumDetail | null>(null);
   const [error, setError] = useState("");
-  const [uploading, setUploading] = useState(false);
+  // アップロード中の進み具合（例：「3/8」）。空ならアップロードしていない。
+  const [uploading, setUploading] = useState("");
   const [notice, setNotice] = useState("");
   const { viewer } = useAuth();
   const [openMessage, setOpenMessage] = useState<Message | null>(null);
@@ -64,18 +66,33 @@ function AlbumPage() {
     })();
   }, [exporting, albumTitle]);
 
-  const addPhoto = async (file: File) => {
+  /** 選んだ写真を1枚ずつ花束に追加する。上限を超える分は追加しない。 */
+  const addPhotos = async (files: File[]) => {
+    if (!detail) return;
     setNotice("");
-    setUploading(true);
-    try {
-      const photo = await addBouquetPhoto(albumId, await preparePhoto(file));
-      setDetail((d) => (d ? { ...d, bouquet: [...d.bouquet, photo] } : d));
-      setNotice("花束に写真を追加しました。");
-    } catch (err) {
-      setNotice(err instanceof ApiError || !(err instanceof Error) ? errorMessage(err) : err.message);
-    } finally {
-      setUploading(false);
+    const mine = detail.bouquet.filter((p) => p.uploadedBy.id === viewer?.id).length;
+    const room = Math.max(0, Math.min(MAX_BOUQUET_PER_VIEWER - mine, MAX_BOUQUET_PHOTOS - detail.bouquet.length));
+    const targets = files.slice(0, room);
+    let added = 0;
+    let error = "";
+    for (const [i, file] of targets.entries()) {
+      setUploading(`${i + 1}/${targets.length}`);
+      try {
+        const photo = await addBouquetPhoto(albumId, await preparePhoto(file));
+        setDetail((d) => (d ? { ...d, bouquet: [...d.bouquet, photo] } : d));
+        added++;
+      } catch (err) {
+        error = err instanceof ApiError || !(err instanceof Error) ? errorMessage(err) : err.message;
+        if (err instanceof ApiError && err.code === "LIMIT_EXCEEDED") break;
+      }
     }
+    setUploading("");
+    const skipped = files.length - added;
+    const parts = [];
+    if (added > 0) parts.push(`花束に写真を${added}枚追加しました。`);
+    if (files.length > targets.length) parts.push(`上限のため${files.length - targets.length}枚は追加できませんでした。`);
+    else if (skipped > 0 && error) parts.push(`${skipped}枚は追加できませんでした（${error}）`);
+    setNotice(parts.join(""));
   };
 
   const removePhoto = async (photoId: string) => {
@@ -218,8 +235,8 @@ function AlbumPage() {
                 rendering={bouquet.rendering}
                 photoCount={detail.bouquet.length}
                 uploading={uploading}
-                canUpload={myPhotoCount < MAX_BOUQUET_PER_VIEWER}
-                onSelectPhoto={addPhoto}
+                canUpload={myPhotoCount < MAX_BOUQUET_PER_VIEWER && detail.bouquet.length < MAX_BOUQUET_PHOTOS}
+                onSelectPhotos={addPhotos}
                 onDownload={bouquet.download}
               />
             </div>

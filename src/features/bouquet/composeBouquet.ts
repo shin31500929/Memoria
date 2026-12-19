@@ -56,12 +56,18 @@ function hexCells(s: number): Cell[] {
   return cells;
 }
 
+/** 花束のマスの数の目安。写真がこれより少ないうちは、空いたマスに花が咲いている。 */
+export const BOUQUET_SLOTS = 60;
+/** 花束に入る写真の上限（バックエンドと同じ値）。 */
+export const MAX_BOUQUET_PHOTOS = 100;
+
 /**
- * 写真を六角形のマス目に並べる。写真が全部入る中で一番大きいマス目を選び、
- * 中心に近いマスから写真を置く。残ったマスは花で埋める（fillers）。
+ * 写真を六角形のマス目に並べる。マスは60個（写真が60枚を超えたら枚数分）用意し、
+ * 中心に近いマスから写真を置く。写真のないマスには花を置く（fillers）。
+ * 最初は花だけの花束で、写真が増えるほど花が写真に置き換わっていく。
  */
 export function layoutBouquet(count: number): { flowers: Flower[]; fillers: Flower[] } {
-  const n = Math.max(count, 1);
+  const n = Math.min(Math.max(count, BOUQUET_SLOTS), MAX_BOUQUET_PHOTOS);
   let s = 300;
   let cells = hexCells(s);
   while (cells.length < n && s > 20) {
@@ -75,7 +81,8 @@ export function layoutBouquet(count: number): { flowers: Flower[]; fillers: Flow
   const r = (s / 2) * PHOTO_FILL;
   const toFlower = (c: Cell, index: number): Flower => ({ x: c.x, y: c.y, r, index });
   const flowers = cells.slice(0, count).map(toFlower);
-  const fillers = cells.slice(count).map(toFlower);
+  // 花のマスは、写真の上限を超える分を除いて、マス目の外側の余りも含めて全部埋める。
+  const fillers = cells.slice(count).map((c, i) => toFlower(c, count + i));
   // 奥（上）から手前（下）へ描画する。
   flowers.sort((a, b) => a.y - b.y);
   return { flowers, fillers };
@@ -186,13 +193,21 @@ function drawSmallFlower(ctx: CanvasRenderingContext2D, x: number, y: number, si
   ctx.restore();
 }
 
-/** 写真の置かれなかったマス（外側の列）に花を置く。 */
+/** 写真がまだ置かれていないマスに、マスいっぱいの花を咲かせる。 */
 function drawFlowerBed(ctx: CanvasRenderingContext2D, fillers: Flower[]) {
   for (const f of fillers) {
-    for (let j = 0; j < 3; j++) {
-      const a = f.index * 1.3 + (j * Math.PI * 2) / 3;
-      drawSmallFlower(ctx, f.x + Math.cos(a) * f.r * 0.4, f.y + Math.sin(a) * f.r * 0.4, f.r * 0.45, f.index + j);
+    // 花のうしろの葉。
+    ctx.save();
+    ctx.translate(f.x, f.y);
+    ctx.rotate(f.index * 2.1);
+    ctx.fillStyle = LEAF_COLORS[f.index % LEAF_COLORS.length];
+    for (const dir of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(dir * f.r * 0.55, f.r * 0.45, f.r * 0.22, f.r * 0.5, dir * 0.8, 0, Math.PI * 2);
+      ctx.fill();
     }
+    ctx.restore();
+    drawSmallFlower(ctx, f.x, f.y, f.r * 0.95, f.index);
   }
 }
 
@@ -318,8 +333,7 @@ export function drawBouquet(
   if (!ctx) {
     return;
   }
-  const placeholders = images.length === 0 ? 7 : 0;
-  const { flowers, fillers } = layoutBouquet(images.length || placeholders);
+  const { flowers, fillers } = layoutBouquet(Math.min(images.length, MAX_BOUQUET_PHOTOS));
 
   drawBackground(ctx);
   drawBackPaper(ctx);

@@ -5,9 +5,10 @@ type BouquetPageProps = {
   imageUrl: string;
   rendering: boolean;
   photoCount: number;
-  uploading: boolean;
+  /** アップロード中の進み具合（例：「3/8」）。アップロード中でなければ空。 */
+  uploading: string;
   canUpload: boolean;
-  onSelectPhoto: (file: File) => void;
+  onSelectPhotos: (files: File[]) => void;
   onDownload: () => void;
 };
 
@@ -19,7 +20,7 @@ function BouquetPage({
   photoCount,
   uploading,
   canUpload,
-  onSelectPhoto,
+  onSelectPhotos,
   onDownload,
 }: BouquetPageProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -41,10 +42,10 @@ function BouquetPage({
         <button
           type="button"
           className="bouquet-button primary"
-          disabled={!canUpload || uploading}
+          disabled={!canUpload || uploading !== ""}
           onClick={() => inputRef.current?.click()}
         >
-          {uploading ? "追加しています…" : "写真を追加"}
+          {uploading ? `追加しています… ${uploading}` : "写真を追加"}
         </button>
         <button type="button" className="bouquet-button" disabled={!imageUrl} onClick={onDownload}>
           画像を保存
@@ -53,11 +54,12 @@ function BouquetPage({
           ref={inputRef}
           type="file"
           accept="image/jpeg,image/png,image/webp"
+          multiple
           hidden
           onChange={(e) => {
-            const file = e.target.files?.[0];
+            const files = Array.from(e.target.files ?? []);
             e.target.value = "";
-            if (file) onSelectPhoto(file);
+            if (files.length > 0) onSelectPhotos(files);
           }}
         />
       </div>
