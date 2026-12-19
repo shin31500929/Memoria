@@ -1,0 +1,54 @@
+/* ===== プライバシーポリシー・利用規約 ===== */
+
+.panel.legal {
+  width: min(92%, 760px);
+  margin: 56px auto 72px;
+  color: #44382d;
+  font-size: 14px;
+  line-height: 1.9;
+}
+
+.legal h2 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 400;
+  font-size: 17px;
+  color: #6b5844;
+  margin: 30px 0 8px;
+}
+
+.legal p,
+.legal ul {
+  margin: 0 0 12px;
+}
+
+.legal ul {
+  padding-left: 1.4em;
+}
+
+.legal a {
+  color: #8a6a45;
+}
+
+.legal-date {
+  margin-top: 36px;
+  color: #968674;
+  font-size: 12px;
+}
+
+.legal-back {
+  font-size: 13px;
+}
+
+.legal-links {
+  display: flex;
+  gap: 18px;
+}
+
+.legal-links a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.legal-links a:hover {
+  text-decoration: underline;
+}
