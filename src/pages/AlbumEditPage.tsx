@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
+  createGuest,
   createInvitation,
   createMemory,
   createMessage,
   deleteAlbum,
+  deleteGuest,
   deleteMemory,
   deleteMessage,
   getAlbum,
+  issueGuestInvitation,
+  listGuests,
   listInvitations,
   listMembers,
   removeMember,
@@ -15,13 +19,17 @@ import {
   reorderMessages,
   revokeInvitation,
   updateAlbum,
+  updateGuest,
   updateMemory,
   updateMessage,
 } from "../api/albums";
 import { ApiError, errorMessage } from "../api/client";
 import { preparePhoto } from "../api/photo";
+import { roleLabels } from "../api/types";
 import type {
   AlbumDetail,
+  Guest,
+  GuestCode,
   Invitation,
   IssuedInvitation,
   Member,
@@ -39,6 +47,8 @@ const fieldLabels: Record<string, string> = {
   photoCaption: "写真のキャプション",
   senderName: "差出人",
   recipientName: "宛先",
+  guestId: "宛先",
+  name: "名前",
   content: "本文",
   signature: "署名",
 };
@@ -167,14 +177,25 @@ function MemoryForm({ initial, submitLabel, onSubmit, onCancel }: MemoryFormProp
 
 type MessageFormProps = {
   initial?: Message;
+  guests: Guest[];
   submitLabel: string;
   onSubmit: (input: MessageInput) => Promise<void>;
   onCancel?: () => void;
 };
 
-function MessageForm({ initial, submitLabel, onSubmit, onCancel }: MessageFormProps) {
-  const empty = { senderName: "", recipientName: "", content: "", signature: "" };
-  const [input, setInput] = useState<MessageInput>(initial ?? empty);
+function MessageForm({ initial, guests, submitLabel, onSubmit, onCancel }: MessageFormProps) {
+  const empty: MessageInput = { senderName: "", recipientName: "", guestId: null, content: "", signature: "" };
+  const [input, setInput] = useState<MessageInput>(
+    initial
+      ? {
+          senderName: initial.senderName,
+          recipientName: initial.guestId ? "" : initial.recipientName,
+          guestId: initial.guestId,
+          content: initial.content,
+          signature: initial.signature,
+        }
+      : empty,
+  );
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -200,13 +221,40 @@ function MessageForm({ initial, submitLabel, onSubmit, onCancel }: MessageFormPr
       <div className="field-row">
         <label className="field">
           <span>宛先</span>
-          <input value={input.recipientName} maxLength={50} required onChange={set("recipientName")} />
+          <select
+            value={input.guestId ?? ""}
+            onChange={(e) => setInput((v) => ({ ...v, guestId: e.target.value || null }))}
+          >
+            {guests.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.name}（ゲスト）
+              </option>
+            ))}
+            <option value="">宛先を入力する（全員に表示）</option>
+          </select>
         </label>
+        {!input.guestId && (
+          <label className="field">
+            <span>宛名</span>
+            <input
+              value={input.recipientName}
+              maxLength={50}
+              required
+              placeholder="みんな"
+              onChange={set("recipientName")}
+            />
+          </label>
+        )}
         <label className="field">
           <span>差出人</span>
           <input value={input.senderName} maxLength={50} required onChange={set("senderName")} />
         </label>
       </div>
+      <p className="muted small">
+        {input.guestId
+          ? "このメッセージは、宛先のゲストと、ホスト・ビュワーにだけ表示されます。"
+          : "宛先をゲストにしないメッセージは、ゲストを含む全員に表示されます。"}
+      </p>
       <label className="field">
         <span>本文</span>
         <textarea value={input.content} maxLength={2000} rows={4} required onChange={set("content")} />
@@ -246,6 +294,9 @@ function AlbumEditPage() {
   const [issued, setIssued] = useState<IssuedInvitation | null>(null);
   const [expiresInDays, setExpiresInDays] = useState(7);
   const [members, setMembers] = useState<Member[]>([]);
+  const [guests, setGuests] = useState<Guest[]>([]);
+  const [guestName, setGuestName] = useState("");
+  const [guestCode, setGuestCode] = useState<{ guestId: string } & GuestCode | null>(null);
   const [now] = useState(() => Date.now());
 
   const load = useCallback(async () => {
@@ -258,9 +309,14 @@ function AlbumEditPage() {
       setDetail(d);
       setTitle(d.album.title);
       setDescription(d.album.description);
-      const [inv, mem] = await Promise.all([listInvitations(albumId), listMembers(albumId)]);
+      const [inv, mem, gst] = await Promise.all([
+        listInvitations(albumId),
+        listMembers(albumId),
+        listGuests(albumId),
+      ]);
       setInvitations(inv);
       setMembers(mem);
+      setGuests(gst);
     } catch (err) {
       setLoadError(errorMessage(err));
     }
@@ -446,6 +502,7 @@ function AlbumEditPage() {
                 {editingMessage === message.id ? (
                   <MessageForm
                     initial={message}
+                    guests={guests}
                     submitLabel="保存する"
                     onCancel={() => setEditingMessage(null)}
                     onSubmit={async (input) => {
@@ -460,6 +517,7 @@ function AlbumEditPage() {
                       <strong>
                         {message.recipientName} へ（{message.senderName} より）
                       </strong>
+                      {message.guestId && <span className="role-badge guest">ゲスト宛て</span>}
                       <span className="muted small clamp">{message.content}</span>
                     </div>
                     <div className="editor-item-actions">
@@ -499,6 +557,7 @@ function AlbumEditPage() {
           </ul>
           <h3 className="sub-title">メッセージを追加</h3>
           <MessageForm
+            guests={guests}
             submitLabel="追加する"
             onSubmit={async (input) => {
               const created = await createMessage(albumId, input);
@@ -507,11 +566,133 @@ function AlbumEditPage() {
           />
         </section>
 
+        {/* ゲスト */}
+        <section className="panel">
+          <h2 className="panel-title">ゲスト（メッセージを贈る相手）</h2>
+          <p className="muted small">
+            ゲストを登録すると、メッセージの宛先に選べます。ゲストには専用の招待コードを渡してください。そのコードで参加した人には、自分宛てのメッセージと宛先なしのメッセージだけが表示されます。
+          </p>
+          {guests.length > 0 && (
+            <ul className="simple-list">
+              {guests.map((g) => {
+                const count = detail.messages.filter((m) => m.guestId === g.id).length;
+                const code = guestCode?.guestId === g.id ? guestCode : null;
+                const codeUrl = code ? `${window.location.origin}/join?code=${code.code}` : "";
+                return (
+                  <li key={g.id} className="guest-item">
+                    <div className="guest-row">
+                      <strong>{g.name}</strong>
+                      <span className="muted small">メッセージ {count}通</span>
+                      <span className={`status-badge ${g.joinedUsername ? "active" : ""}`}>
+                        {g.joinedUsername ? `${g.joinedUsername} さんが参加済み` : "未参加"}
+                      </span>
+                    </div>
+                    <div className="form-actions">
+                      <button
+                        type="button"
+                        className="secondary-button small"
+                        onClick={() =>
+                          run(async () => {
+                            const issued = await issueGuestInvitation(albumId, g.id, 30);
+                            setGuestCode({ guestId: g.id, ...issued });
+                            setGuests((list) =>
+                              list.map((x) => (x.id === g.id ? { ...x, codeExpiresAt: issued.expiresAt } : x)),
+                            );
+                          })
+                        }
+                      >
+                        {g.codeExpiresAt ? "招待コードを発行し直す" : "招待コードを発行"}
+                      </button>
+                      <button
+                        type="button"
+                        className="text-button"
+                        onClick={() => {
+                          const name = window.prompt("ゲストの名前", g.name)?.trim();
+                          if (!name || name === g.name) return;
+                          void run(async () => {
+                            const updated = await updateGuest(albumId, g.id, name);
+                            setGuests((list) => list.map((x) => (x.id === g.id ? updated : x)));
+                            setMessages(
+                              detail.messages.map((m) => (m.guestId === g.id ? { ...m, recipientName: name } : m)),
+                            );
+                          });
+                        }}
+                      >
+                        名前を変更
+                      </button>
+                      <button
+                        type="button"
+                        className="text-button danger"
+                        onClick={() => {
+                          if (count > 0) {
+                            setNotice(`${g.name} さん宛てのメッセージがあるため削除できません。先に宛先を変更してください。`);
+                            return;
+                          }
+                          if (!window.confirm(`ゲスト「${g.name}」を削除しますか？`)) return;
+                          void run(async () => {
+                            await deleteGuest(albumId, g.id);
+                            setGuests((list) => list.filter((x) => x.id !== g.id));
+                            setMembers(await listMembers(albumId));
+                          });
+                        }}
+                      >
+                        削除
+                      </button>
+                    </div>
+                    {code && (
+                      <div className="invite-issued">
+                        <span className="invite-code">{code.code}</span>
+                        <div className="form-actions">
+                          <button type="button" className="secondary-button small" onClick={() => copy(code.code)}>
+                            コードをコピー
+                          </button>
+                          <button type="button" className="secondary-button small" onClick={() => copy(codeUrl)}>
+                            招待リンクをコピー
+                          </button>
+                        </div>
+                        <span className="muted small">
+                          {g.name} さん専用です。{new Date(code.expiresAt).toLocaleString("ja-JP")} まで有効
+                        </span>
+                      </div>
+                    )}
+                    {!code && g.codeExpiresAt && (
+                      <span className="muted small">
+                        招待コード発行済み（{new Date(g.codeExpiresAt).toLocaleDateString("ja-JP")} まで有効）
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <form
+            className="form-actions"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const name = guestName.trim();
+              if (!name) return;
+              void run(async () => {
+                const created = await createGuest(albumId, name);
+                setGuests((list) => [...list, created]);
+                setGuestName("");
+              });
+            }}
+          >
+            <label className="field inline">
+              <span>名前</span>
+              <input value={guestName} maxLength={50} placeholder="例：佐藤先生" onChange={(e) => setGuestName(e.target.value)} />
+            </label>
+            <button type="submit" className="primary-button small" disabled={!guestName.trim()}>
+              ゲストを追加
+            </button>
+          </form>
+        </section>
+
         {/* 招待コード */}
         <section className="panel">
-          <h2 className="panel-title">招待コード</h2>
+          <h2 className="panel-title">ビュワーの招待コード</h2>
           <p className="muted small">
-            招待コードを受け取った人は、ビュワーとしてこのプロジェクトに参加できます。コードは発行時にのみ表示されます。
+            招待コードを受け取った人は、ビュワーとしてこのプロジェクトに参加でき、すべてのメッセージを見られます。ゲストには上の欄から専用のコードを発行してください。コードは発行時にのみ表示されます。
           </p>
           <div className="form-actions">
             <label className="field inline">
@@ -596,8 +777,8 @@ function AlbumEditPage() {
             {members.map((m) => (
               <li key={m.id}>
                 <span>{m.username}</span>
-                <span className={`role-badge ${m.role}`}>{m.role === "host" ? "ホスト" : "ビュワー"}</span>
-                {m.role === "viewer" && (
+                <span className={`role-badge ${m.role}`}>{roleLabels[m.role]}</span>
+                {m.role !== "host" && (
                   <button
                     type="button"
                     className="text-button danger"
@@ -606,6 +787,7 @@ function AlbumEditPage() {
                       void run(async () => {
                         await removeMember(albumId, m.id);
                         setMembers((list) => list.filter((x) => x.id !== m.id));
+                        if (m.role === "guest") setGuests(await listGuests(albumId));
                       });
                     }}
                   >

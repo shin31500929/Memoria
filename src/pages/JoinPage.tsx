@@ -64,7 +64,9 @@ function JoinPage() {
             <p className="muted">
               {preview.alreadyMember
                 ? "このアルバムにはすでに参加しています。"
-                : `${preview.hostName} さんのアルバムに招待されています。`}
+                : preview.guestName
+                  ? `${preview.hostName} さんのアルバムに、${preview.guestName} さんとして招待されています。`
+                  : `${preview.hostName} さんのアルバムに招待されています。`}
             </p>
             {error && <p className="form-error">{error}</p>}
             <button type="button" className="primary-button" disabled={submitting} onClick={join}>

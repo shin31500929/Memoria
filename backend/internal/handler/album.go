@@ -21,6 +21,7 @@ const (
 	codeLimitExceeded    = "LIMIT_EXCEEDED"
 	codeUnsupportedPhoto = "UNSUPPORTED_PHOTO"
 	codeHostCannotLeave  = "HOST_CANNOT_LEAVE"
+	codeGuestInUse       = "GUEST_IN_USE"
 
 	// maxPhotoDimension は写真の縦横の最大ピクセル数（巨大画像による負荷を防ぐ）。
 	maxPhotoDimension = 12000
@@ -56,6 +57,12 @@ func (h *AlbumHandler) Register(g *gin.RouterGroup) {
 	g.GET("/albums/:albumId/invitations", h.invitations)
 	g.POST("/albums/:albumId/invitations", h.createInvitation)
 	g.DELETE("/albums/:albumId/invitations/:invitationId", h.revokeInvitation)
+
+	g.GET("/albums/:albumId/guests", h.guests)
+	g.POST("/albums/:albumId/guests", h.createGuest)
+	g.PATCH("/albums/:albumId/guests/:guestId", h.updateGuest)
+	g.DELETE("/albums/:albumId/guests/:guestId", h.deleteGuest)
+	g.POST("/albums/:albumId/guests/:guestId/invitation", h.issueGuestInvitation)
 
 	g.POST("/albums/:albumId/memories", h.createMemory)
 	g.PATCH("/albums/:albumId/memories/:memoryId", h.updateMemory)
@@ -235,6 +242,67 @@ func (h *AlbumHandler) revokeInvitation(c *gin.Context) {
 		return
 	}
 	c.Status(http.StatusNoContent)
+}
+
+func (h *AlbumHandler) guests(c *gin.Context) {
+	list, err := h.service.Guests(c.Request.Context(), c.Param("albumId"), ViewerID(c))
+	if err != nil {
+		writeAlbumError(c, err)
+		return
+	}
+	response.Success(c, http.StatusOK, "", gin.H{"guests": list})
+}
+
+func (h *AlbumHandler) createGuest(c *gin.Context) {
+	var in album.GuestInput
+	if !requireJSON(c) || !bindJSON(c, &in) {
+		return
+	}
+	g, err := h.service.CreateGuest(c.Request.Context(), c.Param("albumId"), ViewerID(c), in)
+	if err != nil {
+		writeAlbumError(c, err)
+		return
+	}
+	response.Success(c, http.StatusCreated, "Guest created", gin.H{"guest": g})
+}
+
+func (h *AlbumHandler) updateGuest(c *gin.Context) {
+	var in album.GuestInput
+	if !requireJSON(c) || !bindJSON(c, &in) {
+		return
+	}
+	g, err := h.service.UpdateGuest(c.Request.Context(), c.Param("albumId"), ViewerID(c), c.Param("guestId"), in)
+	if err != nil {
+		writeAlbumError(c, err)
+		return
+	}
+	response.Success(c, http.StatusOK, "Guest updated", gin.H{"guest": g})
+}
+
+func (h *AlbumHandler) deleteGuest(c *gin.Context) {
+	if err := h.service.DeleteGuest(c.Request.Context(), c.Param("albumId"), ViewerID(c), c.Param("guestId")); err != nil {
+		writeAlbumError(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+func (h *AlbumHandler) issueGuestInvitation(c *gin.Context) {
+	var req createInvitationRequest
+	if !requireJSON(c) || !bindJSON(c, &req) {
+		return
+	}
+	if req.ExpiresInDays < 0 {
+		response.ErrorWithCode(c, http.StatusBadRequest, codeValidationError, "expiresInDays must be positive")
+		return
+	}
+	code, err := h.service.IssueGuestInvitation(c.Request.Context(), c.Param("albumId"), ViewerID(c), c.Param("guestId"),
+		time.Duration(req.ExpiresInDays)*24*time.Hour)
+	if err != nil {
+		writeAlbumError(c, err)
+		return
+	}
+	response.Success(c, http.StatusCreated, "Guest invitation created", gin.H{"invitation": code})
 }
 
 // readPhoto はmultipartの写真を読み込み、形式とサイズを検証する。
@@ -465,6 +533,8 @@ func writeAlbumError(c *gin.Context, err error) {
 		response.ErrorWithCode(c, http.StatusUnprocessableEntity, codeInvitationExpired, "Invitation code has expired")
 	case errors.Is(err, album.ErrHostCannotLeave):
 		response.ErrorWithCode(c, http.StatusConflict, codeHostCannotLeave, "The host cannot leave the album")
+	case errors.Is(err, album.ErrGuestInUse):
+		response.ErrorWithCode(c, http.StatusConflict, codeGuestInUse, "The guest is a message recipient")
 	case errors.Is(err, album.ErrInvalidOrder):
 		response.ErrorWithCode(c, http.StatusBadRequest, codeValidationError, "Order must include every item exactly once")
 	case errors.Is(err, album.ErrUnsupportedPhoto):

@@ -213,11 +213,14 @@ func (s *Service) ReorderMemories(ctx context.Context, albumID, viewerID string,
 
 // ---- Messages ----
 
-const messageColumns = `id::text, sort_order, sender_name, recipient_name, content, signature`
+const messageSelect = `
+	SELECT m.id::text, m.sort_order, m.sender_name, COALESCE(g.name, m.recipient_name), m.guest_id::text,
+	       m.content, m.signature
+	FROM messages m LEFT JOIN album_guests g ON g.id = m.guest_id`
 
 func scanMessage(row pgx.Row) (Message, error) {
 	var m Message
-	err := row.Scan(&m.ID, &m.SortOrder, &m.SenderName, &m.RecipientName, &m.Content, &m.Signature)
+	err := row.Scan(&m.ID, &m.SortOrder, &m.SenderName, &m.RecipientName, &m.GuestID, &m.Content, &m.Signature)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Message{}, ErrNotFound
 	}
@@ -227,9 +230,15 @@ func scanMessage(row pgx.Row) (Message, error) {
 	return m, nil
 }
 
-func (s *Service) listMessages(ctx context.Context, albumID string) ([]Message, error) {
-	rows, err := s.pool.Query(ctx, `
-		SELECT `+messageColumns+` FROM messages WHERE album_id = $1 ORDER BY sort_order`, albumID)
+// listMessages はメッセージの一覧を返す。ゲストには自分宛てと宛先なしのメッセージだけを返す。
+func (s *Service) listMessages(ctx context.Context, albumID, viewerID string, r Role) ([]Message, error) {
+	sql := messageSelect + ` WHERE m.album_id = $1`
+	args := []any{albumID}
+	if r == RoleGuest {
+		sql += ` AND (m.guest_id IS NULL OR g.viewer_id = $2)`
+		args = append(args, viewerID)
+	}
+	rows, err := s.pool.Query(ctx, sql+` ORDER BY m.sort_order`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list messages: %w", err)
 	}
@@ -245,6 +254,28 @@ func (s *Service) listMessages(ctx context.Context, albumID string) ([]Message, 
 	return list, rows.Err()
 }
 
+// resolveRecipient は宛先のゲストがこのプロジェクトのゲストであることを確認し、宛名を決める。
+func resolveRecipient(ctx context.Context, tx pgx.Tx, albumID string, in MessageInput) (string, error) {
+	if in.GuestID == nil {
+		return in.RecipientName, nil
+	}
+	var name string
+	err := tx.QueryRow(ctx, `
+		SELECT name FROM album_guests WHERE id = $1 AND album_id = $2`, *in.GuestID, albumID,
+	).Scan(&name)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", &ValidationError{Field: "guestId", Message: "宛先のゲストが見つかりません"}
+	}
+	if err != nil {
+		return "", fmt.Errorf("failed to find guest: %w", err)
+	}
+	return name, nil
+}
+
+func getMessage(ctx context.Context, tx pgx.Tx, albumID, messageID string) (Message, error) {
+	return scanMessage(tx.QueryRow(ctx, messageSelect+` WHERE m.id = $1 AND m.album_id = $2`, messageID, albumID))
+}
+
 // CreateMessage はメッセージのページを追加する（ホストのみ）。
 func (s *Service) CreateMessage(ctx context.Context, albumID, viewerID string, in MessageInput) (Message, error) {
 	in, err := in.clean()
@@ -256,6 +287,10 @@ func (s *Service) CreateMessage(ctx context.Context, albumID, viewerID string, i
 		if err := requireHost(ctx, tx, albumID, viewerID, true); err != nil {
 			return err
 		}
+		recipient, err := resolveRecipient(ctx, tx, albumID, in)
+		if err != nil {
+			return err
+		}
 		var count, next int
 		if err := tx.QueryRow(ctx, `
 			SELECT COUNT(*), COALESCE(MAX(sort_order) + 1, 0) FROM messages WHERE album_id = $1`, albumID,
@@ -265,11 +300,16 @@ func (s *Service) CreateMessage(ctx context.Context, albumID, viewerID string, i
 		if count >= MaxMessagesPerAlbum {
 			return ErrLimitExceeded
 		}
-		created, err = scanMessage(tx.QueryRow(ctx, `
-			INSERT INTO messages (album_id, sort_order, sender_name, recipient_name, content, signature)
-			VALUES ($1, $2, $3, $4, $5, $6)
-			RETURNING `+messageColumns,
-			albumID, next, in.SenderName, in.RecipientName, in.Content, in.Signature))
+		var id string
+		if err := tx.QueryRow(ctx, `
+			INSERT INTO messages (album_id, sort_order, sender_name, recipient_name, guest_id, content, signature)
+			VALUES ($1, $2, $3, $4, $5, $6, $7)
+			RETURNING id::text`,
+			albumID, next, in.SenderName, recipient, in.GuestID, in.Content, in.Signature,
+		).Scan(&id); err != nil {
+			return fmt.Errorf("failed to create message: %w", err)
+		}
+		created, err = getMessage(ctx, tx, albumID, id)
 		return err
 	})
 	return created, err
@@ -289,12 +329,22 @@ func (s *Service) UpdateMessage(ctx context.Context, albumID, viewerID, messageI
 		if err := requireHost(ctx, tx, albumID, viewerID, true); err != nil {
 			return err
 		}
-		updated, err = scanMessage(tx.QueryRow(ctx, `
+		recipient, err := resolveRecipient(ctx, tx, albumID, in)
+		if err != nil {
+			return err
+		}
+		tag, err := tx.Exec(ctx, `
 			UPDATE messages
-			SET sender_name = $3, recipient_name = $4, content = $5, signature = $6, updated_at = now()
-			WHERE id = $1 AND album_id = $2
-			RETURNING `+messageColumns,
-			messageID, albumID, in.SenderName, in.RecipientName, in.Content, in.Signature))
+			SET sender_name = $3, recipient_name = $4, guest_id = $5, content = $6, signature = $7, updated_at = now()
+			WHERE id = $1 AND album_id = $2`,
+			messageID, albumID, in.SenderName, recipient, in.GuestID, in.Content, in.Signature)
+		if err != nil {
+			return fmt.Errorf("failed to update message: %w", err)
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrNotFound
+		}
+		updated, err = getMessage(ctx, tx, albumID, messageID)
 		return err
 	})
 	return updated, err
@@ -358,7 +408,7 @@ func (s *Service) listBouquet(ctx context.Context, albumID, viewerID string, r R
 	return list, rows.Err()
 }
 
-// AddBouquetPhoto は花束ページに写真を追加する（ホスト・ビュワーとも可）。
+// AddBouquetPhoto は花束ページに写真を追加する（ホスト・ビュワー・ゲストとも可）。
 func (s *Service) AddBouquetPhoto(ctx context.Context, albumID, viewerID string, photo Photo) (BouquetPhoto, error) {
 	if _, err := role(ctx, s.pool, albumID, viewerID, false); err != nil {
 		return BouquetPhoto{}, err

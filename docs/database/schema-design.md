@@ -125,13 +125,13 @@ ViewerとAlbumの所属関係を管理する。
 | id | UUID | PK, DEFAULT gen_random_uuid() | 所属ID |
 | album_id | UUID | FK, NOT NULL | アルバムID |
 | viewer_id | UUID | FK, NOT NULL | ユーザーID |
-| role | VARCHAR(20) | NOT NULL, DEFAULT 'viewer' | host / viewer |
+| role | VARCHAR(20) | NOT NULL, DEFAULT 'viewer' | host / viewer / guest |
 | joined_at | TIMESTAMPTZ | NOT NULL, DEFAULT CURRENT_TIMESTAMP | 参加日時 |
 
 制約:
 
 - UNIQUE(album_id, viewer_id)
-- roleは`host`または`viewer`のみ許可する。
+- roleは`host`・`viewer`・`guest`のみ許可する（guestは000003で追加）。
 - 1つのプロジェクトのホストは1人（`album_viewers_album_host_uidx`：role = 'host' の部分一意インデックス）。
 - プロジェクト作成時に作成者を`host`、招待コードで参加したユーザーを`viewer`として登録する。
 - album_idは`albums.id`を参照する。
@@ -344,13 +344,33 @@ Cloudflare R2上のオブジェクト削除処理を管理するOutboxテーブ�
 方針:
 
 - 花束の形（配置）はクライアントで写真の順番から決定し、DBには保存しない。
-- 上限：1プロジェクト100枚、1人10枚（Backendで検証）。
+- 上限：1プロジェクト300枚、1人10枚（Backendで検証）。
 - 削除できるのは投稿者本人とホスト。削除時・Album削除時はR2削除ジョブを登録する。
 
 その他の追加カラム（000002）:
 
 - `album_invitations.created_by`：招待コードを発行したホスト（ON DELETE SET NULL）。
 - `refresh_tokens.rotated_at`：ローテーション日時。直後（30秒以内）の旧トークン再送は複数タブの同時更新とみなし、再利用検知の対象外とする。
+
+### 3.13 album_guests（000003）
+
+ホストが先に登録するゲスト（メッセージを贈る相手）。ゲストごとに専用の招待コードを発行し、そのコードで参加したユーザーを紐付ける。
+
+| Column | Type | Constraint | Description |
+|---|---|---|---|
+| id | UUID | PK, DEFAULT gen_random_uuid() | ゲストID |
+| album_id | UUID | FK, NOT NULL | アルバムID（CASCADE） |
+| name | VARCHAR(50) | NOT NULL | ゲストの名前（メッセージの宛名） |
+| viewer_id | UUID | FK, NULL | ゲストとして参加したユーザー（参加前はNULL、ON DELETE SET NULL） |
+| created_at | TIMESTAMPTZ | NOT NULL, DEFAULT CURRENT_TIMESTAMP | 登録日時 |
+
+- UNIQUE(album_id, viewer_id)：1人のユーザーは1つのプロジェクトで1人のゲストにしかなれない。
+- 上限：1プロジェクト100人（Backendで検証）。
+
+その他の追加カラム（000003）:
+
+- `album_invitations.guest_id`：ゲスト用の招待コード（NULLはビュワー用。ON DELETE CASCADE）。ゲストに参加できるのは1人で、別の人が紐付いているゲストのコードは使えない。
+- `messages.guest_id`：宛先のゲスト（NULLは宛先なしで全員に表示。ON DELETE RESTRICT）。`recipient_name`には宛名のスナップショットを保存し、表示はゲストの名前を優先する。ゲスト（role = 'guest'）には自分宛てと宛先なしのメッセージだけを返す。
 
 ## 4. Index Design
 

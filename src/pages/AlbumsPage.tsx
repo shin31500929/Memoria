@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { createAlbum, joinAlbum, listAlbums } from "../api/albums";
 import { errorMessage } from "../api/client";
-import type { Album } from "../api/types";
+import { roleLabels, type Album } from "../api/types";
 import { pendingInvite } from "../auth/AuthContext";
 import SiteHeader from "../components/SiteHeader";
 
@@ -82,7 +82,7 @@ function AlbumsPage() {
             {albums?.map((album) => (
               <li key={album.id} className="album-card">
                 <Link to={`/albums/${album.id}`} className="album-card-link">
-                  <span className={`role-badge ${album.role}`}>{album.role === "host" ? "ホスト" : "ビュワー"}</span>
+                  <span className={`role-badge ${album.role}`}>{roleLabels[album.role]}</span>
                   <h2>{album.title}</h2>
                   <span className="album-card-meta">
                     {album.hostName} さんのプロジェクト · {album.memberCount}人が参加

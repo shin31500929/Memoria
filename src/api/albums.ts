@@ -3,6 +3,8 @@ import type {
   Album,
   AlbumDetail,
   BouquetPhoto,
+  Guest,
+  GuestCode,
   InvitationPreview,
   Invitation,
   IssuedInvitation,
@@ -52,6 +54,25 @@ export const createInvitation = (albumId: string, expiresInDays: number) =>
 
 export const revokeInvitation = (albumId: string, invitationId: string) =>
   api<void>(`/albums/${albumId}/invitations/${invitationId}`, { method: "DELETE" });
+
+export const listGuests = (albumId: string) =>
+  api<{ guests: Guest[] }>(`/albums/${albumId}/guests`).then((d) => d.guests);
+
+export const createGuest = (albumId: string, name: string) =>
+  api<{ guest: Guest }>(`/albums/${albumId}/guests`, { json: { name } }).then((d) => d.guest);
+
+export const updateGuest = (albumId: string, guestId: string, name: string) =>
+  api<{ guest: Guest }>(`/albums/${albumId}/guests/${guestId}`, { method: "PATCH", json: { name } }).then(
+    (d) => d.guest,
+  );
+
+export const deleteGuest = (albumId: string, guestId: string) =>
+  api<void>(`/albums/${albumId}/guests/${guestId}`, { method: "DELETE" });
+
+export const issueGuestInvitation = (albumId: string, guestId: string, expiresInDays: number) =>
+  api<{ invitation: GuestCode }>(`/albums/${albumId}/guests/${guestId}/invitation`, {
+    json: { expiresInDays },
+  }).then((d) => d.invitation);
 
 function memoryForm(input: MemoryInput, photo: Blob | null): FormData {
   const form = new FormData();
