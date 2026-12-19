@@ -8,6 +8,10 @@ type BouquetPageProps = {
   /** アップロード中の進み具合（例：「3/8」）。アップロード中でなければ空。 */
   uploading: string;
   canUpload: boolean;
+  /** 花束全体にあと何枚入るか。 */
+  albumRemaining: number;
+  /** 自分があと何枚追加できるか。 */
+  myRemaining: number;
   onSelectPhotos: (files: File[]) => void;
   onDownload: () => void;
 };
@@ -20,6 +24,8 @@ function BouquetPage({
   photoCount,
   uploading,
   canUpload,
+  albumRemaining,
+  myRemaining,
   onSelectPhotos,
   onDownload,
 }: BouquetPageProps) {
@@ -63,6 +69,13 @@ function BouquetPage({
           }}
         />
       </div>
+      <p className="bouquet-remaining">
+        {albumRemaining <= 0
+          ? "花束がいっぱいです（100枚）。ホストが写真を外すと、また追加できます。"
+          : myRemaining <= 0
+            ? "あなたが追加できる写真は10枚までです。"
+            : `花束にはあと${albumRemaining}枚、あなたはあと${Math.min(myRemaining, albumRemaining)}枚追加できます。`}
+      </p>
     </div>
   );
 }

@@ -236,6 +236,8 @@ function AlbumPage() {
                 photoCount={detail.bouquet.length}
                 uploading={uploading}
                 canUpload={myPhotoCount < MAX_BOUQUET_PER_VIEWER && detail.bouquet.length < MAX_BOUQUET_PHOTOS}
+                albumRemaining={MAX_BOUQUET_PHOTOS - detail.bouquet.length}
+                myRemaining={MAX_BOUQUET_PER_VIEWER - myPhotoCount}
                 onSelectPhotos={addPhotos}
                 onDownload={bouquet.download}
               />
