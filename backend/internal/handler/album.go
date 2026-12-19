@@ -216,6 +216,8 @@ func (h *AlbumHandler) invitations(c *gin.Context) {
 
 type createInvitationRequest struct {
 	ExpiresInDays int `json:"expiresInDays"`
+	// Role は参加したときのロール（viewer / host）。省略時はviewer。
+	Role album.Role `json:"role"`
 }
 
 func (h *AlbumHandler) createInvitation(c *gin.Context) {
@@ -227,7 +229,7 @@ func (h *AlbumHandler) createInvitation(c *gin.Context) {
 		response.ErrorWithCode(c, http.StatusBadRequest, codeValidationError, "expiresInDays must be positive")
 		return
 	}
-	inv, err := h.service.CreateInvitation(c.Request.Context(), c.Param("albumId"), ViewerID(c),
+	inv, err := h.service.CreateInvitation(c.Request.Context(), c.Param("albumId"), ViewerID(c), req.Role,
 		time.Duration(req.ExpiresInDays)*24*time.Hour)
 	if err != nil {
 		writeAlbumError(c, err)

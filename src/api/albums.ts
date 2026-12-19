@@ -47,9 +47,9 @@ export const removeMember = (albumId: string, memberId: string) =>
 export const listInvitations = (albumId: string) =>
   api<{ invitations: Invitation[] }>(`/albums/${albumId}/invitations`).then((d) => d.invitations);
 
-export const createInvitation = (albumId: string, expiresInDays: number) =>
+export const createInvitation = (albumId: string, expiresInDays: number, role: "viewer" | "host" = "viewer") =>
   api<{ invitation: IssuedInvitation }>(`/albums/${albumId}/invitations`, {
-    json: { expiresInDays },
+    json: { expiresInDays, role },
   }).then((d) => d.invitation);
 
 export const revokeInvitation = (albumId: string, invitationId: string) =>

@@ -72,6 +72,9 @@ export type Member = Viewer & {
 
 export type Invitation = {
   id: string;
+  /** 参加したときのロール。ホスト用は1回だけ使える。 */
+  role: "viewer" | "host";
+  usedAt: string | null;
   expiresAt: string;
   revokedAt: string | null;
   createdAt: string;
@@ -84,6 +87,8 @@ export type InvitationPreview = {
   alreadyMember: boolean;
   /** ゲスト用の招待コードの場合のゲストの名前。 */
   guestName: string;
+  /** 参加したときのロール。 */
+  role: Role;
 };
 
 export type IssuedInvitation = Invitation & { code: string };

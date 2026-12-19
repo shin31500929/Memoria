@@ -64,7 +64,9 @@ function JoinPage() {
             <p className="muted">
               {preview.alreadyMember
                 ? "このアルバムにはすでに参加しています。"
-                : preview.guestName
+                : preview.role === "host"
+                  ? `${preview.hostName} さんのアルバムに、ホスト（一緒に編集する人）として招待されています。`
+                  : preview.guestName
                   ? `${preview.hostName} さんのアルバムに、${preview.guestName} さんとして招待されています。`
                   : `${preview.hostName} さんのアルバムに招待されています。`}
             </p>

@@ -188,11 +188,11 @@ Googleログイン後、未登録のユーザーはユーザー名を登録す�
 | GET | /albums/:albumId | 参加者 | 全ページの内容（album・memories・messages・bouquet）。ゲストの`messages`は自分宛てと宛先なしのみ |
 | PATCH | /albums/:albumId | ホスト | タイトル・説明の更新 |
 | DELETE | /albums/:albumId | ホスト | プロジェクト削除（写真は削除ジョブで非同期に削除） |
-| DELETE | /albums/:albumId/membership | ビュワー | 退出（ホストは退出不可） |
+| DELETE | /albums/:albumId/membership | 参加者 | 退出（ホストは、ほかにホストがいる場合のみ退出できる） |
 | GET | /albums/:albumId/members | ホスト | 参加者一覧 |
 | DELETE | /albums/:albumId/members/:memberId | ホスト | ビュワー・ゲストを外す（ゲストの紐付けも外れ、そのゲストのコードを再び使える） |
 | GET | /albums/:albumId/invitations | ホスト | 発行済みのビュワー用招待コード一覧（平文は含まない。ゲスト用は含まない） |
-| POST | /albums/:albumId/invitations | ホスト | 招待コード発行 `{ "expiresInDays": 7 }`（1〜30日、既定7日）。平文のコードはこのレスポンスでのみ返す |
+| POST | /albums/:albumId/invitations | ホスト | 招待コード発行 `{ "expiresInDays": 7, "role": "viewer" }`（1〜30日、既定7日。`role`は`viewer`（既定）または`host`）。ホスト用は1回だけ使え、参加した人はホストになる（参加済みのビュワー・ゲストはホストに変わる。1プロジェクト10人まで）。平文のコードはこのレスポンスでのみ返す |
 | DELETE | /albums/:albumId/invitations/:invitationId | ホスト | 招待コードを無効にする |
 | GET | /albums/:albumId/guests | ホスト | ゲスト（メッセージを贈る相手）の一覧。参加済みユーザー名・有効なコードの期限付き |
 | POST | /albums/:albumId/guests | ホスト | ゲストを登録 `{ "name": "佐藤先生" }`（1プロジェクト100人まで） |
@@ -242,7 +242,7 @@ Googleログイン後、未登録のユーザーはユーザー名を登録す�
 
 ロールはプロジェクトごとに`album_viewers.role`で管理する。
 
-- Host（プロジェクトの作成者）：プロジェクトの編集・削除、招待コードの発行、参加者の管理
+- Host（プロジェクトの作成者と、ホスト用の招待コードで参加した人。複数可）：プロジェクトの編集・削除、招待コードの発行、ビュワー・ゲストの管理
 - Viewer（ビュワー用の招待コードで参加）：すべてのページの閲覧と花束への写真の追加
 - Guest（ゲスト用の招待コードで参加。メッセージを贈る相手）：自分宛てと宛先なしのメッセージ、思い出・花束の閲覧と花束への写真の追加
 - Editor：MVPでは未実装

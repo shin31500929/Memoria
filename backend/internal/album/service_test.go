@@ -79,11 +79,11 @@ func TestHostViewerFlow(t *testing.T) {
 	}
 
 	// ホストが招待コードを発行し、ビュワーが参加する。
-	inv, err := svc.CreateInvitation(ctx, a.ID, host, 0)
+	inv, err := svc.CreateInvitation(ctx, a.ID, host, "", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.CreateInvitation(ctx, a.ID, viewer, 0); !errors.Is(err, ErrNotFound) {
+	if _, err := svc.CreateInvitation(ctx, a.ID, viewer, "", 0); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("invitation by non-member: %v", err)
 	}
 	joined, err := svc.Join(ctx, viewer, inv.Code)
@@ -210,7 +210,7 @@ func TestJoinExpiredInvitation(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM albums WHERE id = $1`, a.ID) })
-	inv, err := svc.CreateInvitation(ctx, a.ID, host, time.Hour)
+	inv, err := svc.CreateInvitation(ctx, a.ID, host, "", time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -230,7 +230,7 @@ func TestPreviewInvitation(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM albums WHERE id = $1`, a.ID) })
-	inv, err := svc.CreateInvitation(ctx, a.ID, host, time.Hour)
+	inv, err := svc.CreateInvitation(ctx, a.ID, host, "", time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -58,7 +58,7 @@ func TestGuestFlow(t *testing.T) {
 	}
 
 	// メンバー用のコードで入った人はすべて見られる。
-	inv, err := svc.CreateInvitation(ctx, a.ID, host, 0)
+	inv, err := svc.CreateInvitation(ctx, a.ID, host, "", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
