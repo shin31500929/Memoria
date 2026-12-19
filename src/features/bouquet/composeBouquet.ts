@@ -29,26 +29,26 @@ export function loadImage(url: string): Promise<HTMLImageElement | null> {
 }
 
 /**
- * 写真を花に見立て、ひまわりの種の並び（黄金角）でドーム状に配置する。
- * 写真の枚数が増えるほど1輪を小さくして、全体が花束の形に収まるようにする。
+ * 写真を花に見立て、ひまわりの種の並び（黄金角）で、包み紙の口いっぱいの楕円に配置する。
+ * 楕円の面積を写真の枚数で割って1輪の大きさを決めるので、枚数が増えるほど1輪が小さくなる。
  */
 export function layoutFlowers(count: number): Flower[] {
   const n = Math.max(count, 1);
   const cx = BOUQUET_WIDTH / 2;
-  const cy = 620;
-  const clusterRadius = 400;
-  const r = Math.max(46, Math.min(150, (clusterRadius * 0.92) / Math.sqrt(n)));
-  const spacing = (clusterRadius - r * 0.6) / Math.sqrt(n);
+  // 包み紙の口（左右 ±520、手前の紙の上端 y≒880）に合わせた楕円。
+  const cy = 580;
+  const rx = 520;
+  const ry = 300;
+  const r = Math.max(40, Math.min(160, Math.sqrt((rx * ry) / n) * 1.2));
   const golden = Math.PI * (3 - Math.sqrt(5));
 
   const flowers: Flower[] = [];
   for (let i = 0; i < count; i++) {
-    const dist = spacing * Math.sqrt(i + 0.5);
+    const d = Math.sqrt((i + 0.5) / n);
     const angle = i * golden;
     flowers.push({
-      x: cx + Math.cos(angle) * dist,
-      // 縦方向を少しつぶし、上が丸く膨らんだ花束らしい形にする。
-      y: cy + Math.sin(angle) * dist * 0.78,
+      x: cx + Math.cos(angle) * d * (rx - r * 0.5),
+      y: cy + Math.sin(angle) * d * (ry - r * 0.5),
       r,
       index: i,
     });
