@@ -132,7 +132,7 @@ ViewerとAlbumの所属関係を管理する。
 
 - UNIQUE(album_id, viewer_id)
 - roleは`host`・`viewer`・`guest`のみ許可する（guestは000003で追加）。
-- 1つのプロジェクトのホストは1人（`album_viewers_album_host_uidx`：role = 'host' の部分一意インデックス）。
+- ホストは複数置ける（000004で1プロジェクト1人の部分一意インデックスを削除。上限10人はBackendで検証）。表示するホスト名は最初に参加したホスト。
 - プロジェクト作成時に作成者を`host`、招待コードで参加したユーザーを`viewer`として登録する。
 - album_idは`albums.id`を参照する。
 - viewer_idは`viewers.id`を参照する。
@@ -371,6 +371,13 @@ Cloudflare R2上のオブジェクト削除処理を管理するOutboxテーブ�
 
 - `album_invitations.guest_id`：ゲスト用の招待コード（NULLはビュワー用。ON DELETE CASCADE）。ゲストに参加できるのは1人で、別の人が紐付いているゲストのコードは使えない。
 - `messages.guest_id`：宛先のゲスト（NULLは宛先なしで全員に表示。ON DELETE RESTRICT）。`recipient_name`には宛名のスナップショットを保存し、表示はゲストの名前を優先する。ゲスト（role = 'guest'）には自分宛てと宛先なしのメッセージだけを返す。
+
+その他の追加カラム（000004）:
+
+- `album_invitations.role`：参加したときのロール（`viewer` / `host`、既定`viewer`）。
+- `album_invitations.used_by`・`used_at`：ホスト用のコードを使ったユーザーと日時（ホスト用は1回だけ使える）。
+- `album_invitations.name`：ホスト用のコードで招待する人の名前。
+- `album_viewers.display_name`：プロジェクトごとの表示名（NULLならアカウントの`viewers.username`を表示）。参加時に入力し、初期値はゲスト・ホスト用コードの名前（ビュワーはアカウント名）。花束の投稿者名・参加者一覧・ホスト名はこの表示名を使う。
 
 ## 4. Index Design
 

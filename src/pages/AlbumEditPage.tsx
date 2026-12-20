@@ -11,6 +11,7 @@ import {
   deleteMessage,
   getAlbum,
   issueGuestInvitation,
+  leaveAlbum,
   listGuests,
   listInvitations,
   listMembers,
@@ -49,6 +50,8 @@ const fieldLabels: Record<string, string> = {
   recipientName: "宛先",
   guestId: "宛先",
   name: "名前",
+  displayName: "表示名",
+  username: "ユーザー名",
   content: "本文",
   signature: "署名",
 };
@@ -293,6 +296,8 @@ function AlbumEditPage() {
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [issued, setIssued] = useState<IssuedInvitation | null>(null);
   const [expiresInDays, setExpiresInDays] = useState(7);
+  const [inviteRole, setInviteRole] = useState<"viewer" | "host">("viewer");
+  const [inviteName, setInviteName] = useState("");
   const [members, setMembers] = useState<Member[]>([]);
   const [guests, setGuests] = useState<Guest[]>([]);
   const [guestName, setGuestName] = useState("");
@@ -690,11 +695,29 @@ function AlbumEditPage() {
 
         {/* 招待コード */}
         <section className="panel">
-          <h2 className="panel-title">ビュワーの招待コード</h2>
+          <h2 className="panel-title">招待コード（ビュワー・ホスト）</h2>
           <p className="muted small">
-            招待コードを受け取った人は、ビュワーとしてこのプロジェクトに参加でき、すべてのメッセージを見られます。ゲストには上の欄から専用のコードを発行してください。コードは発行時にのみ表示されます。
+            ビュワー用のコードは、何人でも同じコードで参加できます（名前は参加時に各自で決めます）。ホスト用は名前を決めて発行する特別なコードで、1人だけが使え、参加した人はあなたと同じように編集・招待ができます。ゲストには上の欄から専用のコードを発行してください。コードは発行時にのみ表示されます。
           </p>
           <div className="form-actions">
+            <label className="field inline">
+              <span>参加する人</span>
+              <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value as "viewer" | "host")}>
+                <option value="viewer">ビュワー</option>
+                <option value="host">ホスト</option>
+              </select>
+            </label>
+            {inviteRole === "host" && (
+              <label className="field inline">
+                <span>名前</span>
+                <input
+                  value={inviteName}
+                  maxLength={50}
+                  placeholder="例：田中さん"
+                  onChange={(e) => setInviteName(e.target.value)}
+                />
+              </label>
+            )}
             <label className="field inline">
               <span>有効期限</span>
               <select value={expiresInDays} onChange={(e) => setExpiresInDays(Number(e.target.value))}>
@@ -707,9 +730,11 @@ function AlbumEditPage() {
             <button
               type="button"
               className="primary-button small"
+              disabled={inviteRole === "host" && !inviteName.trim()}
               onClick={() =>
                 run(async () => {
-                  const inv = await createInvitation(albumId, expiresInDays);
+                  const inv = await createInvitation(albumId, expiresInDays, inviteRole, inviteName.trim());
+                  setInviteName("");
                   setIssued(inv);
                   setInvitations((list) => [inv, ...list]);
                 })
@@ -721,6 +746,9 @@ function AlbumEditPage() {
           {issued && (
             <div className="invite-issued">
               <span className="invite-code">{issued.code}</span>
+              <span className="muted small">
+                {issued.role === "host" ? `${issued.name} さん専用のホスト用招待コード` : "ビュワー用の招待コード"}
+              </span>
               <div className="form-actions">
                 <button type="button" className="secondary-button small" onClick={() => copy(issued.code)}>
                   コードをコピー
@@ -738,11 +766,11 @@ function AlbumEditPage() {
             <ul className="simple-list">
               {invitations.map((inv) => {
                 const expired = new Date(inv.expiresAt).getTime() < now;
-                const state = inv.revokedAt ? "無効" : expired ? "期限切れ" : "有効";
+                const state = inv.revokedAt ? "無効" : inv.usedAt ? "使用済み" : expired ? "期限切れ" : "有効";
                 return (
                   <li key={inv.id}>
                     <span>
-                      {new Date(inv.createdAt).toLocaleDateString("ja-JP")} 発行 ·{" "}
+                      {inv.role === "host" ? `ホスト用（${inv.name}）` : "ビュワー用"} · {new Date(inv.createdAt).toLocaleDateString("ja-JP")} 発行 ·{" "}
                       {new Date(inv.expiresAt).toLocaleDateString("ja-JP")} まで
                     </span>
                     <span className={`status-badge ${state === "有効" ? "active" : ""}`}>{state}</span>
@@ -776,7 +804,10 @@ function AlbumEditPage() {
           <ul className="simple-list">
             {members.map((m) => (
               <li key={m.id}>
-                <span>{m.username}</span>
+                <span>
+                  {m.username}
+                  {m.accountName !== m.username && <span className="muted small">（{m.accountName}）</span>}
+                </span>
                 <span className={`role-badge ${m.role}`}>{roleLabels[m.role]}</span>
                 {m.role !== "host" && (
                   <button
@@ -819,6 +850,25 @@ function AlbumEditPage() {
           >
             プロジェクトを削除
           </button>
+          {members.filter((m) => m.role === "host").length > 1 && (
+            <p className="muted small">
+              ほかにもホストがいるので、プロジェクトを残したまま
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => {
+                  if (!window.confirm("ホストをやめてこのプロジェクトから退出しますか？")) return;
+                  void run(async () => {
+                    await leaveAlbum(albumId);
+                    navigate("/albums", { replace: true });
+                  });
+                }}
+              >
+                退出する
+              </button>
+              こともできます。
+            </p>
+          )}
         </section>
       </section>
     </main>

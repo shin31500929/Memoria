@@ -13,6 +13,7 @@ import type {
   MemoryInput,
   Message,
   MessageInput,
+  Viewer,
 } from "./types";
 
 export const listAlbums = () => api<{ albums: Album[] }>("/albums").then((d) => d.albums);
@@ -32,8 +33,13 @@ export const deleteAlbum = (albumId: string) => api<void>(`/albums/${albumId}`, 
 export const leaveAlbum = (albumId: string) =>
   api<void>(`/albums/${albumId}/membership`, { method: "DELETE" });
 
-export const joinAlbum = (invitationCode: string) =>
-  api<{ album: Album; alreadyMember: boolean }>("/albums/join", { json: { invitationCode } });
+export const joinAlbum = (invitationCode: string, displayName = "") =>
+  api<{ album: Album; alreadyMember: boolean }>("/albums/join", { json: { invitationCode, displayName } });
+
+
+/** アカウントのユーザー名を変更する。 */
+export const updateAccount = (username: string) =>
+  api<{ viewer: Viewer }>("/account", { method: "PATCH", json: { username } }).then((d) => d.viewer);
 
 export const previewInvitation = (invitationCode: string) =>
   api<{ album: InvitationPreview }>("/albums/join/preview", { json: { invitationCode } }).then((d) => d.album);
@@ -47,9 +53,14 @@ export const removeMember = (albumId: string, memberId: string) =>
 export const listInvitations = (albumId: string) =>
   api<{ invitations: Invitation[] }>(`/albums/${albumId}/invitations`).then((d) => d.invitations);
 
-export const createInvitation = (albumId: string, expiresInDays: number) =>
+export const createInvitation = (
+  albumId: string,
+  expiresInDays: number,
+  role: "viewer" | "host" = "viewer",
+  name = "",
+) =>
   api<{ invitation: IssuedInvitation }>(`/albums/${albumId}/invitations`, {
-    json: { expiresInDays },
+    json: { expiresInDays, role, name },
   }).then((d) => d.invitation);
 
 export const revokeInvitation = (albumId: string, invitationId: string) =>

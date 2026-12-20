@@ -14,7 +14,9 @@ function SiteHeader({ caption = "A COLLECTION OF MEMORIES" }: { caption?: string
 
       {status === "authenticated" && viewer ? (
         <div className="header-user">
-          <span className="header-username">{viewer.username}</span>
+          <Link to="/account" className="header-username" title="アカウント設定">
+            {viewer.username}
+          </Link>
           <button
             type="button"
             className="text-button"

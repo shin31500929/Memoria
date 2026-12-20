@@ -149,6 +149,7 @@ function AlbumPage() {
     }
   };
 
+
   const leave = async () => {
     if (!window.confirm("このプロジェクトから退出しますか？再度参加するには招待コードが必要です。")) return;
     try {

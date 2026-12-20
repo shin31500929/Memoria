@@ -50,6 +50,7 @@ func (h *AlbumHandler) Register(g *gin.RouterGroup) {
 	g.PATCH("/albums/:albumId", h.update)
 	g.DELETE("/albums/:albumId", h.delete)
 	g.DELETE("/albums/:albumId/membership", h.leave)
+	g.PATCH("/account", h.updateAccount)
 
 	g.GET("/albums/:albumId/members", h.members)
 	g.DELETE("/albums/:albumId/members/:memberId", h.removeMember)
@@ -102,6 +103,8 @@ func (h *AlbumHandler) create(c *gin.Context) {
 
 type joinRequest struct {
 	InvitationCode string `json:"invitationCode"`
+	// DisplayName はこのプロジェクトでの表示名（任意）。
+	DisplayName string `json:"displayName"`
 }
 
 // previewJoin は参加前に、招待コードが指すプロジェクトのタイトルを返す。
@@ -138,7 +141,7 @@ func (h *AlbumHandler) join(c *gin.Context) {
 	if !bindJSON(c, &req) {
 		return
 	}
-	result, err := h.service.Join(c.Request.Context(), ViewerID(c), req.InvitationCode)
+	result, err := h.service.Join(c.Request.Context(), ViewerID(c), req.InvitationCode, req.DisplayName)
 	if err != nil {
 		writeAlbumError(c, err)
 		return
@@ -188,6 +191,24 @@ func (h *AlbumHandler) leave(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
+type accountRequest struct {
+	Username string `json:"username"`
+}
+
+// updateAccount はアカウントのユーザー名を変更する。
+func (h *AlbumHandler) updateAccount(c *gin.Context) {
+	var req accountRequest
+	if !requireJSON(c) || !bindJSON(c, &req) {
+		return
+	}
+	v, err := h.service.UpdateUsername(c.Request.Context(), ViewerID(c), req.Username)
+	if err != nil {
+		writeAlbumError(c, err)
+		return
+	}
+	response.Success(c, http.StatusOK, "Username updated", gin.H{"viewer": v})
+}
+
 func (h *AlbumHandler) members(c *gin.Context) {
 	members, err := h.service.Members(c.Request.Context(), c.Param("albumId"), ViewerID(c))
 	if err != nil {
@@ -216,6 +237,10 @@ func (h *AlbumHandler) invitations(c *gin.Context) {
 
 type createInvitationRequest struct {
 	ExpiresInDays int `json:"expiresInDays"`
+	// Role は参加したときのロール（viewer / host）。省略時はviewer。
+	Role album.Role `json:"role"`
+	// Name はホスト用のコードで招待する人の名前（ホスト用では必須）。
+	Name string `json:"name"`
 }
 
 func (h *AlbumHandler) createInvitation(c *gin.Context) {
@@ -227,7 +252,7 @@ func (h *AlbumHandler) createInvitation(c *gin.Context) {
 		response.ErrorWithCode(c, http.StatusBadRequest, codeValidationError, "expiresInDays must be positive")
 		return
 	}
-	inv, err := h.service.CreateInvitation(c.Request.Context(), c.Param("albumId"), ViewerID(c),
+	inv, err := h.service.CreateInvitation(c.Request.Context(), c.Param("albumId"), ViewerID(c), req.Role, req.Name,
 		time.Duration(req.ExpiresInDays)*24*time.Hour)
 	if err != nil {
 		writeAlbumError(c, err)
@@ -533,6 +558,8 @@ func writeAlbumError(c *gin.Context, err error) {
 		response.ErrorWithCode(c, http.StatusUnprocessableEntity, codeInvitationExpired, "Invitation code has expired")
 	case errors.Is(err, album.ErrHostCannotLeave):
 		response.ErrorWithCode(c, http.StatusConflict, codeHostCannotLeave, "The host cannot leave the album")
+	case errors.Is(err, album.ErrUsernameTaken):
+		response.ErrorWithCode(c, http.StatusConflict, codeUsernameTaken, "Username is already taken")
 	case errors.Is(err, album.ErrGuestInUse):
 		response.ErrorWithCode(c, http.StatusConflict, codeGuestInUse, "The guest is a message recipient")
 	case errors.Is(err, album.ErrInvalidOrder):

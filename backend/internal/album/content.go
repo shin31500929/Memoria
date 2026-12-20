@@ -384,8 +384,9 @@ func (s *Service) ReorderMessages(ctx context.Context, albumID, viewerID string,
 
 func (s *Service) listBouquet(ctx context.Context, albumID, viewerID string, r Role) ([]BouquetPhoto, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT b.id::text, b.photo_key, v.id::text, v.username, b.created_at
+		SELECT b.id::text, b.photo_key, v.id::text, COALESCE(av.display_name, v.username), b.created_at
 		FROM bouquet_photos b JOIN viewers v ON v.id = b.viewer_id
+		LEFT JOIN album_viewers av ON av.album_id = b.album_id AND av.viewer_id = b.viewer_id
 		WHERE b.album_id = $1
 		ORDER BY b.created_at, b.id`, albumID)
 	if err != nil {
@@ -438,8 +439,9 @@ func (s *Service) AddBouquetPhoto(ctx context.Context, albumID, viewerID string,
 				INSERT INTO bouquet_photos (album_id, viewer_id, photo_key) VALUES ($1, $2, $3)
 				RETURNING id, viewer_id, created_at
 			)
-			SELECT i.id::text, v.id::text, v.username, i.created_at
-			FROM inserted i JOIN viewers v ON v.id = i.viewer_id`,
+			SELECT i.id::text, v.id::text, COALESCE(av.display_name, v.username), i.created_at
+			FROM inserted i JOIN viewers v ON v.id = i.viewer_id
+			LEFT JOIN album_viewers av ON av.album_id = $1 AND av.viewer_id = i.viewer_id`,
 			albumID, viewerID, key,
 		).Scan(&created.ID, &created.UploadedBy.ID, &created.UploadedBy.Username, &created.CreatedAt)
 	})

@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import RequireLogin from "./components/RequireLogin";
 import AlbumEditPage from "./pages/AlbumEditPage";
 import AlbumPage from "./pages/AlbumPage";
+import AccountPage from "./pages/AccountPage";
 import AlbumsPage from "./pages/AlbumsPage";
 import JoinPage from "./pages/JoinPage";
 import { PrivacyPolicyPage, TermsPage } from "./pages/LegalPage";
@@ -28,6 +29,14 @@ function App() {
         element={
           <RequireLogin>
             <JoinPage />
+          </RequireLogin>
+        }
+      />
+      <Route
+        path="/account"
+        element={
+          <RequireLogin>
+            <AccountPage />
           </RequireLogin>
         }
       />
