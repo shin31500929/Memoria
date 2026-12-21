@@ -1,11 +1,7 @@
 package handler
 
 import (
-	"bytes"
 	"errors"
-	"image"
-	_ "image/jpeg" // DecodeConfigでJPEGを判定するため
-	_ "image/png"  // DecodeConfigでPNGを判定するため
 	"io"
 	"log"
 	"net/http"
@@ -14,6 +10,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/shin31500929/Memoria/backend/internal/album"
+	"github.com/shin31500929/Memoria/backend/internal/imaging"
 	"github.com/shin31500929/Memoria/backend/internal/response"
 )
 
@@ -23,8 +20,6 @@ const (
 	codeHostCannotLeave  = "HOST_CANNOT_LEAVE"
 	codeGuestInUse       = "GUEST_IN_USE"
 
-	// maxPhotoDimension は写真の縦横の最大ピクセル数（巨大画像による負荷を防ぐ）。
-	maxPhotoDimension = 12000
 	// maxMultipartOverhead は写真以外のフォーム項目の上限。
 	maxMultipartOverhead = 64 << 10
 )
@@ -330,9 +325,9 @@ func (h *AlbumHandler) issueGuestInvitation(c *gin.Context) {
 	response.Success(c, http.StatusCreated, "Guest invitation created", gin.H{"invitation": code})
 }
 
-// readPhoto はmultipartの写真を読み込み、形式とサイズを検証する。
+// readPhoto はmultipartの写真を読み込み、形式とサイズを検証して保存用に縮小・圧縮する。
 // required=falseで写真が送信されていない場合は(nil, true)を返す。
-func readPhoto(c *gin.Context, required bool) (*album.Photo, bool) {
+func readPhoto(c *gin.Context, required bool, limits imaging.Limits) (*album.Photo, bool) {
 	file, _, err := c.Request.FormFile("photo")
 	if errors.Is(err, http.ErrMissingFile) && !required {
 		return nil, true
@@ -353,20 +348,17 @@ func readPhoto(c *gin.Context, required bool) (*album.Photo, bool) {
 		return nil, false
 	}
 	// クライアントが申告したContent-Typeは信用せず、内容から判定する。
-	contentType := http.DetectContentType(data)
-	switch contentType {
-	case "image/jpeg", "image/png":
-		cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
-		if err != nil || cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > maxPhotoDimension || cfg.Height > maxPhotoDimension {
-			response.ErrorWithCode(c, http.StatusBadRequest, codeUnsupportedPhoto, "Photo could not be read")
-			return nil, false
-		}
-	case "image/webp":
-	default:
-		response.ErrorWithCode(c, http.StatusBadRequest, codeUnsupportedPhoto, "Photo must be JPEG, PNG or WebP")
+	res, err := imaging.Process(data, limits)
+	if errors.Is(err, imaging.ErrUnsupported) {
+		response.ErrorWithCode(c, http.StatusBadRequest, codeUnsupportedPhoto, "Photo must be a readable JPEG, PNG or WebP image")
 		return nil, false
 	}
-	return &album.Photo{Data: data, ContentType: contentType}, true
+	if err != nil {
+		log.Printf("process photo: %v", err)
+		response.Error(c, http.StatusInternalServerError, "Failed to process photo")
+		return nil, false
+	}
+	return &album.Photo{Data: res.Data, ContentType: res.ContentType}, true
 }
 
 // limitMultipart はmultipartのリクエストボディの大きさを制限する。
@@ -385,7 +377,7 @@ func memoryInput(c *gin.Context) album.MemoryInput {
 
 func (h *AlbumHandler) createMemory(c *gin.Context) {
 	limitMultipart(c)
-	photo, ok := readPhoto(c, true)
+	photo, ok := readPhoto(c, true, imaging.MemoryLimits)
 	if !ok {
 		return
 	}
@@ -399,7 +391,7 @@ func (h *AlbumHandler) createMemory(c *gin.Context) {
 
 func (h *AlbumHandler) updateMemory(c *gin.Context) {
 	limitMultipart(c)
-	photo, ok := readPhoto(c, false)
+	photo, ok := readPhoto(c, false, imaging.MemoryLimits)
 	if !ok {
 		return
 	}
@@ -483,7 +475,7 @@ func (h *AlbumHandler) reorderMessages(c *gin.Context) {
 
 func (h *AlbumHandler) addBouquetPhoto(c *gin.Context) {
 	limitMultipart(c)
-	photo, ok := readPhoto(c, true)
+	photo, ok := readPhoto(c, true, imaging.BouquetLimits)
 	if !ok {
 		return
 	}

@@ -25,7 +25,7 @@ import {
   updateMessage,
 } from "../api/albums";
 import { ApiError, errorMessage } from "../api/client";
-import { preparePhoto } from "../api/photo";
+import { MEMORY_PHOTO, preparePhoto } from "../api/photo";
 import { roleLabels } from "../api/types";
 import type {
   AlbumDetail,
@@ -113,7 +113,7 @@ function MemoryForm({ initial, submitLabel, onSubmit, onCancel }: MemoryFormProp
     }
     setSaving(true);
     try {
-      await onSubmit(input, file ? await preparePhoto(file) : null);
+      await onSubmit(input, file ? await preparePhoto(file, MEMORY_PHOTO) : null);
       if (!initial) {
         setInput({ title: "", date: today(), description: "", photoCaption: "" });
         setFile(null);
