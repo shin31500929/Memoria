@@ -5,7 +5,7 @@ import "./AlbumPage.css";
 
 import { addBouquetPhoto, deleteBouquetPhoto, getAlbum, leaveAlbum } from "../api/albums";
 import { ApiError, errorMessage } from "../api/client";
-import { preparePhoto } from "../api/photo";
+import { BOUQUET_PHOTO, preparePhoto } from "../api/photo";
 import type { AlbumDetail, Message } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import SiteHeader from "../components/SiteHeader";
@@ -122,7 +122,7 @@ function AlbumPage() {
     for (const [i, file] of targets.entries()) {
       setUploading(`${i + 1}/${targets.length}`);
       try {
-        const photo = await addBouquetPhoto(albumId, await preparePhoto(file));
+        const photo = await addBouquetPhoto(albumId, await preparePhoto(file, BOUQUET_PHOTO));
         setDetail((d) => (d ? { ...d, bouquet: [...d.bouquet, photo] } : d));
         added++;
       } catch (err) {

@@ -92,7 +92,7 @@ function memoryForm(input: MemoryInput, photo: Blob | null): FormData {
   form.set("description", input.description);
   form.set("photoCaption", input.photoCaption);
   if (photo) {
-    form.set("photo", photo, "photo.jpg");
+    form.set("photo", photo, photo.type === "image/webp" ? "photo.webp" : "photo.jpg");
   }
   return form;
 }
@@ -131,7 +131,7 @@ export const reorderMessages = (albumId: string, ids: string[]) =>
 
 export function addBouquetPhoto(albumId: string, photo: Blob) {
   const form = new FormData();
-  form.set("photo", photo, "photo.jpg");
+  form.set("photo", photo, photo.type === "image/webp" ? "photo.webp" : "photo.jpg");
   return api<{ photo: BouquetPhoto }>(`/albums/${albumId}/bouquet`, { form }).then((d) => d.photo);
 }
 
