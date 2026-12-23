@@ -1,9 +1,9 @@
 import HTMLFlipBook, { type FlipBookHandle } from "@gullabs/react-flipbook";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent } from "react";
+import { Link, useParams } from "react-router-dom";
 import "./AlbumPage.css";
 
-import { addBouquetPhoto, deleteBouquetPhoto, getAlbum, leaveAlbum } from "../api/albums";
+import { addBouquetPhoto, getAlbum } from "../api/albums";
 import { ApiError, errorMessage } from "../api/client";
 import { BOUQUET_PHOTO, preparePhoto } from "../api/photo";
 import type { AlbumDetail, Message } from "../api/types";
@@ -16,8 +16,6 @@ import { useBouquet } from "../features/bouquet/useBouquet";
 import MemoryPage from "../features/gallery/MemoryPage";
 import MessageCardsPage, { MESSAGE_CARDS_PER_PAGE } from "../features/messages/MessageCardsPage";
 import MessageDialog from "../features/messages/MessageDialog";
-import AlbumPdfSheet from "../features/pdf/AlbumPdfSheet";
-import { exportAlbumPdf } from "../features/pdf/exportAlbumPdf";
 
 type BookShift = "none" | "cover" | "back-cover";
 
@@ -43,14 +41,19 @@ function shiftAfterTurn(
 /** 1人が花束に追加できる写真の上限（バックエンドと同じ値）。 */
 const MAX_BOUQUET_PER_VIEWER = 10;
 
+/** 押してから離すまでにこれ以上（px）動いたら、タップではなくスワイプ・ドラッグとみなす。 */
+const TAP_TOLERANCE = 10;
+
+/** 本のライブラリ側のスワイプ・ドラッグ操作は使わない（毎回新しい配列を渡さないよう定数にする）。 */
+const NO_POINTER_INPUT: [] = [];
+
 function AlbumPage() {
   const { albumId = "" } = useParams();
-  const navigate = useNavigate();
   const [detail, setDetail] = useState<AlbumDetail | null>(null);
   const [error, setError] = useState("");
   // アップロード中の進み具合（例：「3/8」）。空ならアップロードしていない。
   const [uploading, setUploading] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<{ id: number; text: string } | null>(null);
   const { viewer } = useAuth();
   // 見開き表示で表紙・裏表紙だけが見えているときは、本を中央へずらす。
   // めくっている間に React の再描画が起きると本が作り直されるため、クラスは DOM に直接付ける。
@@ -92,28 +95,10 @@ function AlbumPage() {
   // 花束には60枚まで表示し、残りは順番待ち（花を抜くと入れ替わる）。
   const bouquet = useBouquet(detail?.bouquet ?? [], detail?.album.title ?? "");
 
-  // PDF 書き出し：ボタンを押すと画面の外に全ページを描画し、描画後に PDF にする。
-  const [exporting, setExporting] = useState(false);
-  const pdfSheetRef = useRef<HTMLDivElement>(null);
-  const albumTitle = detail?.album.title ?? "memoria";
-  useEffect(() => {
-    if (!exporting || !pdfSheetRef.current) return;
-    const root = pdfSheetRef.current;
-    void (async () => {
-      try {
-        await exportAlbumPdf(root, `${albumTitle}.pdf`);
-      } catch {
-        setNotice("PDFを作成できませんでした。時間をおいて再度お試しください。");
-      } finally {
-        setExporting(false);
-      }
-    })();
-  }, [exporting, albumTitle]);
-
   /** 選んだ写真を1枚ずつ花束に追加する。上限を超える分は追加しない。 */
   const addPhotos = async (files: File[]) => {
     if (!detail) return;
-    setNotice("");
+    setNotice(null);
     const mine = detail.bouquet.filter((p) => p.uploadedBy.id === viewer?.id).length;
     const room = Math.max(0, Math.min(MAX_BOUQUET_PER_VIEWER - mine, MAX_BOUQUET_UPLOADS - detail.bouquet.length));
     const targets = files.slice(0, room);
@@ -136,28 +121,31 @@ function AlbumPage() {
     if (added > 0) parts.push(`花束に写真を${added}枚追加しました。`);
     if (files.length > targets.length) parts.push(`上限のため${files.length - targets.length}枚は追加できませんでした。`);
     else if (skipped > 0 && error) parts.push(`${skipped}枚は追加できませんでした（${error}）`);
-    setNotice(parts.join(""));
+    // 表示は CSS で数秒後に消す（消すために再描画すると、めくっている途中の本が作り直されるため）。
+    setNotice({ id: Date.now(), text: parts.join("") });
   };
 
-  const removePhoto = async (photoId: string) => {
-    if (!window.confirm("この写真を花束から外しますか？")) return;
-    try {
-      await deleteBouquetPhoto(albumId, photoId);
-      setDetail((d) => (d ? { ...d, bouquet: d.bouquet.filter((p) => p.id !== photoId) } : d));
-    } catch (err) {
-      setNotice(errorMessage(err));
-    }
+  // ページめくりはタップのみ。画面の右側で次へ、左側で前へ（表紙はどこでも次へ、裏表紙はどこでも前へ）。
+  const pressRef = useRef<{ x: number; y: number } | null>(null);
+  const onBookPointerDown = (e: PointerEvent) => {
+    pressRef.current = { x: e.clientX, y: e.clientY };
   };
-
-
-  const leave = async () => {
-    if (!window.confirm("このプロジェクトから退出しますか？再度参加するには招待コードが必要です。")) return;
-    try {
-      await leaveAlbum(albumId);
-      navigate("/albums", { replace: true });
-    } catch (err) {
-      setNotice(errorMessage(err));
-    }
+  const onBookClick = (e: MouseEvent<HTMLElement>) => {
+    const press = pressRef.current;
+    pressRef.current = null;
+    const book = bookRef.current;
+    const engine = book?.pageFlip();
+    if (!press || !book || !engine) return;
+    if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > TAP_TOLERANCE) return;
+    // メッセージカードや花束のボタンは、めくらずにそのまま動かす。
+    if ((e.target as Element).closest("button, a, input")) return;
+    const shown = engine.getVisiblePages();
+    const rect = e.currentTarget.getBoundingClientRect();
+    const onRight = e.clientX >= rect.left + rect.width / 2;
+    if (shown.includes(0)) book.flipNext();
+    else if (shown.includes(engine.getPageCount() - 1)) book.flipPrev();
+    else if (onRight) book.flipNext();
+    else book.flipPrev();
   };
 
   if (error) {
@@ -178,7 +166,6 @@ function AlbumPage() {
   }
 
   const { album, memories, messages } = detail;
-  const isHost = album.role === "host";
   const firstMemoryPage = 2;
   const firstMessagePage = firstMemoryPage + memories.length;
   // メッセージは横長のカードにして、1ページに数枚ずつ並べる。
@@ -194,41 +181,7 @@ function AlbumPage() {
 
   return (
     <main className="album-page">
-      <SiteHeader caption="OUR MEMORY ALBUM" />
-
-      <section className="album-main">
-        <div className="album-heading">
-          <span className="album-eyebrow">
-            {isHost ? "あなたがホストのプロジェクト" : `${album.hostName} さんのプロジェクト`}
-          </span>
-          <h1>{album.title}</h1>
-          <div className="album-toolbar">
-            <Link to="/albums" className="text-button">
-              ← マイプロジェクト
-            </Link>
-            <button
-              type="button"
-              className="secondary-button small"
-              disabled={exporting || bouquet.rendering}
-              onClick={() => {
-                setNotice("");
-                setExporting(true);
-              }}
-            >
-              {exporting ? "PDFを作成中…" : "PDFで保存"}
-            </button>
-            {isHost ? (
-              <Link to={`/albums/${album.id}/edit`} className="secondary-button small">
-                編集・招待
-              </Link>
-            ) : (
-              <button type="button" className="text-button" onClick={leave}>
-                退出する
-              </button>
-            )}
-          </div>
-        </div>
-
+      <section className="album-main" onPointerDown={onBookPointerDown} onClick={onBookClick}>
         <div className="book-area">
           <div className="book-shift" ref={shiftRef}>
             <HTMLFlipBook
@@ -246,8 +199,9 @@ function AlbumPage() {
               flippingTime={1000}
               drawShadow={true}
               maxShadowOpacity={0.3}
-              foldCornerOnHover={true}
-              allowTouchScroll={false}
+              foldCornerOnHover={false}
+              pointerInput={NO_POINTER_INPUT}
+              useKeyboard={false}
               controls="none"
               pageBackground="#f8f3e9"
               className="memory-book"
@@ -302,11 +256,12 @@ function AlbumPage() {
               </div>
 
               {/* 見開きで裏表紙が1枚で閉じるよう、ページ数が奇数のときは白紙を1枚はさむ。 */}
-              {needsBlankLeaf && (
-                <div className="album-leaf">
+              {/* 条件式で false を渡すと、ライブラリがそれも1ページと数えて裏表紙が白紙になるため、配列で渡す。 */}
+              {(needsBlankLeaf ? ["blank"] : []).map((key) => (
+                <div className="album-leaf" key={key}>
                   <div className="album-leaf-inner blank-leaf" />
                 </div>
-              )}
+              ))}
 
               {/* 7. 裏表紙 */}
               <div className="album-leaf">
@@ -315,37 +270,15 @@ function AlbumPage() {
             </HTMLFlipBook>
           </div>
         </div>
-
-        {exporting && <AlbumPdfSheet ref={pdfSheetRef} detail={detail} bouquetImageUrl={bouquet.imageUrl} />}
-
-        {openMessage && <MessageDialog message={openMessage} onClose={closeMessage} />}
-
-        {notice && <p className="album-notice">{notice}</p>}
-
-        {detail.bouquet.length > 0 && (
-          <section className="bouquet-manage">
-            <h2>花束の写真（{detail.bouquet.length}枚）</h2>
-            <ul>
-              {detail.bouquet.map((p) => (
-                <li key={p.id}>
-                  <img src={p.photoUrl} alt={`${p.uploadedBy.username}さんの写真`} loading="lazy" />
-                  <span>{p.uploadedBy.username}</span>
-                  {p.canDelete && (
-                    <button type="button" className="text-button" onClick={() => removePhoto(p.id)}>
-                      外す
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
       </section>
 
-      <footer className="album-footer">
-        <span>MADE WITH MEMORIES</span>
-        <span>MEMORIA</span>
-      </footer>
+      {openMessage && <MessageDialog message={openMessage} onClose={closeMessage} />}
+
+      {notice && (
+        <p className="album-toast" role="status" key={notice.id}>
+          {notice.text}
+        </p>
+      )}
     </main>
   );
 }

@@ -380,6 +380,10 @@ a.header-username {
   overflow: hidden;
 }
 
+.album-card-leave {
+  align-self: flex-start;
+}
+
 .album-card-meta {
   font-size: 11px;
   color: #a49481;
@@ -458,18 +462,6 @@ a.header-username {
 .bouquet-button:disabled {
   opacity: 0.5;
   cursor: default;
-}
-
-.bouquet-manage {
-  width: min(100%, 760px);
-  margin-top: 36px;
-}
-
-.bouquet-manage h2 {
-  font-family: Georgia, serif;
-  font-weight: 400;
-  font-size: 18px;
-  text-align: center;
 }
 
 .bouquet-manage ul {

@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { createAlbum, joinAlbum, listAlbums } from "../api/albums";
+import { createAlbum, joinAlbum, leaveAlbum, listAlbums } from "../api/albums";
 import { errorMessage } from "../api/client";
 import { roleLabels, type Album } from "../api/types";
 import { pendingInvite } from "../auth/AuthContext";
@@ -61,6 +61,17 @@ function AlbumsPage() {
     }
   };
 
+  const leave = async (album: Album) => {
+    if (!window.confirm(`「${album.title}」から退出しますか？再度参加するには招待コードが必要です。`)) return;
+    setLoadError("");
+    try {
+      await leaveAlbum(album.id);
+      setAlbums((list) => list?.filter((a) => a.id !== album.id) ?? null);
+    } catch (err) {
+      setLoadError(errorMessage(err));
+    }
+  };
+
   return (
     <main className="app-page">
       <SiteHeader />
@@ -88,10 +99,14 @@ function AlbumsPage() {
                     {album.hostName} さんのプロジェクト · {album.memberCount}人が参加
                   </span>
                 </Link>
-                {album.role === "host" && (
+                {album.role === "host" ? (
                   <Link to={`/albums/${album.id}/edit`} className="text-button">
                     編集する
                   </Link>
+                ) : (
+                  <button type="button" className="text-button album-card-leave" onClick={() => leave(album)}>
+                    退出する
+                  </button>
                 )}
               </li>
             ))}
