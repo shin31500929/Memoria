@@ -45,6 +45,12 @@ const MAX_BOUQUET_PER_VIEWER = 10;
 /** 押してから離すまでにこれ以上（px）動いたら、タップではなくスワイプ・ドラッグとみなす。 */
 const TAP_TOLERANCE = 10;
 
+/** 前のタップからこの時間（ミリ秒）以内のタップは、連続タップとみなす。 */
+const DOUBLE_TAP_MS = 350;
+
+/** 連続タップで下ろしたボタンを表示しておく時間（ミリ秒）。 */
+const MENU_VISIBLE_MS = 5000;
+
 /** 本のライブラリ側のスワイプ・ドラッグ操作は使わない（毎回新しい配列を渡さないよう定数にする）。 */
 const NO_POINTER_INPUT: [] = [];
 
@@ -154,6 +160,30 @@ function AlbumPage() {
     }
   };
 
+  // 連続タップで上から下りてくる「マイプロジェクト」ボタン。ページをめくるか5秒たつと上がって隠れる。
+  // めくっている途中に再描画すると本が作り直されるため、表示の切り替えは DOM に直接行う。
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuTimerRef = useRef<number | undefined>(undefined);
+  const hideMenu = useCallback(() => {
+    window.clearTimeout(menuTimerRef.current);
+    if (menuRef.current) menuRef.current.dataset.open = "false";
+  }, []);
+  const showMenu = useCallback(() => {
+    window.clearTimeout(menuTimerRef.current);
+    if (menuRef.current) menuRef.current.dataset.open = "true";
+    menuTimerRef.current = window.setTimeout(hideMenu, MENU_VISIBLE_MS);
+  }, [hideMenu]);
+  useEffect(() => () => window.clearTimeout(menuTimerRef.current), []);
+
+  const turnPage = useCallback(
+    (direction: "next" | "prev") => {
+      const book = bookRef.current;
+      const turned = direction === "next" ? book?.flipNext() : book?.flipPrev();
+      if (turned) hideMenu();
+    },
+    [hideMenu],
+  );
+
   // 矢印キー：→ で次へ、← で前へ。本を選択していなくても使えるよう、画面全体で受け取る。
   const dialogOpen = openMessage !== null || pickerOpen;
   useEffect(() => {
@@ -161,16 +191,18 @@ function AlbumPage() {
     const onKey = (e: KeyboardEvent) => {
       // Alt/⌘ + ← はブラウザの「戻る」なので、そのままにする。
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-      if (e.key === "ArrowRight") bookRef.current?.flipNext();
-      else if (e.key === "ArrowLeft") bookRef.current?.flipPrev();
+      if (e.key === "ArrowRight") turnPage("next");
+      else if (e.key === "ArrowLeft") turnPage("prev");
       else return;
       e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [dialogOpen]);
+  }, [dialogOpen, turnPage]);
 
   // スワイプ・ドラッグではめくらず、タップでめくる。画面の右側で次へ、左側で前へ（表紙はどこでも次へ、裏表紙はどこでも前へ）。
+  // 1回目のタップはすぐにめくり、続けてタップしたらめくらずに「マイプロジェクト」ボタンを下ろす。
+  const lastTapRef = useRef(0);
   const pressRef = useRef<{ x: number; y: number } | null>(null);
   const onBookPointerDown = (e: PointerEvent) => {
     pressRef.current = { x: e.clientX, y: e.clientY };
@@ -178,19 +210,23 @@ function AlbumPage() {
   const onBookClick = (e: MouseEvent<HTMLElement>) => {
     const press = pressRef.current;
     pressRef.current = null;
-    const book = bookRef.current;
-    const engine = book?.pageFlip();
-    if (!press || !book || !engine) return;
+    const engine = bookRef.current?.pageFlip();
+    if (!press || !engine) return;
     if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > TAP_TOLERANCE) return;
     // メッセージカードや花束のボタンは、めくらずにそのまま動かす。
     if ((e.target as Element).closest("button, a, input")) return;
+    const consecutive = e.timeStamp - lastTapRef.current < DOUBLE_TAP_MS;
+    lastTapRef.current = e.timeStamp;
+    if (consecutive) {
+      showMenu();
+      return;
+    }
     const shown = engine.getVisiblePages();
     const rect = e.currentTarget.getBoundingClientRect();
     const onRight = e.clientX >= rect.left + rect.width / 2;
-    if (shown.includes(0)) book.flipNext();
-    else if (shown.includes(engine.getPageCount() - 1)) book.flipPrev();
-    else if (onRight) book.flipNext();
-    else book.flipPrev();
+    if (shown.includes(0)) turnPage("next");
+    else if (shown.includes(engine.getPageCount() - 1)) turnPage("prev");
+    else turnPage(onRight ? "next" : "prev");
   };
 
   if (error) {
@@ -230,6 +266,12 @@ function AlbumPage() {
 
   return (
     <main className="album-page">
+      <div className="album-menu" ref={menuRef} data-open="false">
+        <Link to="/albums" className="album-menu-button">
+          マイプロジェクト
+        </Link>
+      </div>
+
       <section className="album-main" onPointerDown={onBookPointerDown} onClick={onBookClick}>
         <div className="book-area">
           <div className="book-shift" ref={shiftRef}>

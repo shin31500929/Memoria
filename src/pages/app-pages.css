@@ -380,8 +380,12 @@ a.header-username {
   overflow: hidden;
 }
 
-.album-card-leave {
-  align-self: flex-start;
+.album-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: auto;
 }
 
 .album-card-meta {
