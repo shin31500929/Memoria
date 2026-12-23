@@ -160,7 +160,7 @@ function AlbumPage() {
     }
   };
 
-  // 連続タップで上から下りてくる「マイプロジェクト」ボタン。ページをめくるか5秒たつと上がって隠れる。
+  // 連続タップで上から下りてくる「ライブラリに戻る」ボタン。ページをめくるか5秒たつと上がって隠れる。
   // めくっている途中に再描画すると本が作り直されるため、表示の切り替えは DOM に直接行う。
   const menuRef = useRef<HTMLDivElement>(null);
   const menuTimerRef = useRef<number | undefined>(undefined);
@@ -201,8 +201,24 @@ function AlbumPage() {
   }, [dialogOpen, turnPage]);
 
   // スワイプ・ドラッグではめくらず、タップでめくる。画面の右側で次へ、左側で前へ（表紙はどこでも次へ、裏表紙はどこでも前へ）。
-  // 1回目のタップはすぐにめくり、続けてタップしたらめくらずに「マイプロジェクト」ボタンを下ろす。
-  const lastTapRef = useRef(0);
+  // アルバムのどこでも、続けて2回タップすると「ライブラリに戻る」ボタンを下ろす。
+  // 1回目のタップはいつも通り動かし（ページをめくる・手紙を開くなど）、2回目は元の動作を止める。
+  const lastTapRef = useRef(-Infinity);
+  const onAnyClickCapture = (e: MouseEvent<HTMLElement>) => {
+    const target = e.target as Element;
+    const consecutive = e.timeStamp - lastTapRef.current < DOUBLE_TAP_MS;
+    // 連続タップの1回目として数えるのは本の上のタップだけ（開いた手紙や画像の選択画面の中は数えない）。
+    lastTapRef.current = target.closest(".album-main") ? e.timeStamp : -Infinity;
+    if (!consecutive || target.closest(".album-menu")) return;
+    showMenu();
+    // 花束の写真は続けて抜けるように、ボタンを出すだけで動作は止めない。
+    if (target.closest(".bouquet-photo.pullable")) return;
+    e.preventDefault();
+    e.stopPropagation();
+    // 1回目のタップで開いた手紙や画面は閉じる。
+    setOpenMessage(null);
+    setPickerOpen(false);
+  };
   const pressRef = useRef<{ x: number; y: number } | null>(null);
   const onBookPointerDown = (e: PointerEvent) => {
     pressRef.current = { x: e.clientX, y: e.clientY };
@@ -215,12 +231,6 @@ function AlbumPage() {
     if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > TAP_TOLERANCE) return;
     // メッセージカードや花束のボタンは、めくらずにそのまま動かす。
     if ((e.target as Element).closest("button, a, input")) return;
-    const consecutive = e.timeStamp - lastTapRef.current < DOUBLE_TAP_MS;
-    lastTapRef.current = e.timeStamp;
-    if (consecutive) {
-      showMenu();
-      return;
-    }
     const shown = engine.getVisiblePages();
     const rect = e.currentTarget.getBoundingClientRect();
     const onRight = e.clientX >= rect.left + rect.width / 2;
@@ -265,10 +275,10 @@ function AlbumPage() {
   );
 
   return (
-    <main className="album-page">
+    <main className="album-page" onClickCapture={onAnyClickCapture}>
       <div className="album-menu" ref={menuRef} data-open="false">
         <Link to="/albums" className="album-menu-button">
-          マイプロジェクト
+          ライブラリに戻る
         </Link>
       </div>
 
