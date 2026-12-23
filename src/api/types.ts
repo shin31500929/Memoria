@@ -16,6 +16,8 @@ export type Album = {
   createdAt: string;
   /** このプロジェクトでの自分の表示名（未設定ならアカウントのユーザー名）。 */
   displayName: string;
+  /** 本人が表示名を設定したか。false の場合は、はじめて閲覧するときに設定する。 */
+  nameConfirmed: boolean;
 };
 
 export type Memory = {

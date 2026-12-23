@@ -58,6 +58,10 @@ a.header-username {
   font-size: 16px;
 }
 
+.invite-dialog .field {
+  text-align: left;
+}
+
 .invite-dialog-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;

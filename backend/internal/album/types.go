@@ -80,6 +80,8 @@ type Album struct {
 	CreatedAt   time.Time `json:"createdAt"`
 	// DisplayName はこのプロジェクトでの自分の表示名（未設定ならアカウントのユーザー名）。
 	DisplayName string `json:"displayName"`
+	// NameConfirmed は本人が表示名を設定したか。招待コードで参加した直後はfalseで、はじめて閲覧するときに設定する。
+	NameConfirmed bool `json:"nameConfirmed"`
 }
 
 // Memory は思い出のページ（写真とテキスト）。

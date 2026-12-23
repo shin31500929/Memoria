@@ -188,6 +188,7 @@ Googleログイン後、未登録のユーザーはユーザー名を登録す�
 | POST | /albums/join/preview | ログイン | 招待コードが指すプロジェクトのタイトル・ホスト名・参加済みか・ゲスト名（ゲスト用コードの場合）・ロール・表示名の初期値（`suggestedName`）を返す（参加はしない） |
 | PATCH | /account | ログイン | アカウントのユーザー名を変更 `{ "username": "…" }`（1〜30文字、重複は409 `USERNAME_TAKEN`） |
 | POST | /albums/join | ログイン | 招待コードで参加 `{ "invitationCode": "…", "displayName": "…" }`（表示名は任意。空ならゲスト・ホスト用コードの名前、なければアカウント名。ビュワー用は何人でも同じコードで参加できる）（メンバー用はビュワー、ゲスト用はそのゲスト）。参加済みなら200（ロールは変えない。ただしホスト用のコードではホストになる）、新規参加は201 |
+| PATCH | /albums/:albumId/membership | 参加者 | このプロジェクトでの自分の表示名を設定 `{ "displayName": "…" }`（1〜50文字）。`album.nameConfirmed`がtrueになる。招待コードで`displayName`なしに参加した直後はfalseで、画面でははじめて閲覧するときに設定する |
 | GET | /albums/:albumId | 参加者 | 全ページの内容（album・memories・messages・bouquet）。ゲストの`messages`は自分宛てと宛先なしのみ |
 | PATCH | /albums/:albumId | ホスト | タイトル・説明の更新 |
 | DELETE | /albums/:albumId | ホスト | プロジェクト削除（写真は削除ジョブで非同期に削除） |

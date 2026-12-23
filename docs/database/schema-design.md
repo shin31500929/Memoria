@@ -377,7 +377,8 @@ Cloudflare R2上のオブジェクト削除処理を管理するOutboxテーブ�
 - `album_invitations.role`：参加したときのロール（`viewer` / `host`、既定`viewer`）。
 - `album_invitations.used_by`・`used_at`：ホスト用のコードを使ったユーザーと日時（ホスト用は1回だけ使える）。
 - `album_invitations.name`：ホスト用のコードで招待する人の名前。
-- `album_viewers.display_name`：プロジェクトごとの表示名（NULLならアカウントの`viewers.username`を表示）。参加時に入力し、初期値はゲスト・ホスト用コードの名前（ビュワーはアカウント名）。花束の投稿者名・参加者一覧・ホスト名はこの表示名を使う。
+- `album_viewers.display_name`：プロジェクトごとの表示名（NULLならアカウントの`viewers.username`を表示）。はじめて閲覧するときに入力し、初期値はゲスト・ホスト用コードの名前（ビュワーはアカウント名）。花束の投稿者名・参加者一覧・ホスト名はこの表示名を使う。
+- `album_viewers.name_confirmed`：本人が表示名を設定したか（000005）。招待コードで参加した直後はfalseで、はじめて閲覧するときに設定する。
 
 ## 4. Index Design
 

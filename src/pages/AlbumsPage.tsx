@@ -22,7 +22,8 @@ function AlbumsPage() {
   const [joinError, setJoinError] = useState("");
   const [joining, setJoining] = useState(false);
   const [inviteError, setInviteError] = useState("");
-  const [invited, setInvited] = useState<{ album: Album; alreadyMember: boolean } | null>(null);
+  // 閲覧の確認・名前の設定を表示しているプロジェクト。
+  const [entering, setEntering] = useState<{ album: Album; step: "confirm" | "name" } | null>(null);
   const started = useRef(false);
 
   const load = useCallback(
@@ -43,7 +44,8 @@ function AlbumsPage() {
       const invite = pendingInvite.get();
       if (invite) {
         try {
-          setInvited(await joinAlbum(invite));
+          const { album } = await joinAlbum(invite);
+          setEntering({ album, step: "confirm" });
         } catch (err) {
           setInviteError(errorMessage(err));
           setCode(invite);
@@ -78,7 +80,7 @@ function AlbumsPage() {
       const result = await joinAlbum(code.trim());
       setCode("");
       setInviteError("");
-      setInvited(result);
+      setEntering({ album: result.album, step: "confirm" });
       await load();
     } catch (err) {
       setJoinError(errorMessage(err));
@@ -119,7 +121,16 @@ function AlbumsPage() {
           <ul className="album-list">
             {albums?.map((album) => (
               <li key={album.id} className="album-card">
-                <Link to={`/albums/${album.id}`} className="album-card-link">
+                <Link
+                  to={`/albums/${album.id}`}
+                  className="album-card-link"
+                  onClick={(e) => {
+                    // 「戻る」を選んだなどで名前が未設定なら、開く前に設定してもらう。
+                    if (album.nameConfirmed) return;
+                    e.preventDefault();
+                    setEntering({ album, step: "name" });
+                  }}
+                >
                   <span className={`role-badge ${album.role}`}>{roleLabels[album.role]}</span>
                   <h2>{album.title}</h2>
                   <span className="album-card-meta">
@@ -183,12 +194,12 @@ function AlbumsPage() {
         </aside>
       </section>
 
-      {invited && (
+      {entering && (
         <InviteDialog
-          album={invited.album}
-          alreadyMember={invited.alreadyMember}
-          onOpen={() => navigate(`/albums/${invited.album.id}`)}
-          onClose={() => setInvited(null)}
+          album={entering.album}
+          initialStep={entering.step}
+          onOpen={() => navigate(`/albums/${entering.album.id}`)}
+          onClose={() => setEntering(null)}
         />
       )}
     </main>

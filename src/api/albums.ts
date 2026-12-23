@@ -29,6 +29,12 @@ export const updateAlbum = (albumId: string, title: string, description: string)
 
 export const deleteAlbum = (albumId: string) => api<void>(`/albums/${albumId}`, { method: "DELETE" });
 
+/** このプロジェクトでの自分の表示名を設定する。 */
+export const setDisplayName = (albumId: string, displayName: string) =>
+  api<{ album: Album }>(`/albums/${albumId}/membership`, { method: "PATCH", json: { displayName } }).then(
+    (d) => d.album,
+  );
+
 export const leaveAlbum = (albumId: string) =>
   api<void>(`/albums/${albumId}/membership`, { method: "DELETE" });
 

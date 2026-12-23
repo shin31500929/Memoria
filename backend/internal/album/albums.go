@@ -15,11 +15,12 @@ const albumColumns = `
 	COALESCE((SELECT COALESCE(h.display_name, v.username) FROM album_viewers h JOIN viewers v ON v.id = h.viewer_id
 	          WHERE h.album_id = a.id AND h.role = 'host' ORDER BY h.joined_at, h.id LIMIT 1), ''),
 	(SELECT COUNT(*) FROM album_viewers m WHERE m.album_id = a.id),
-	COALESCE(av.display_name, (SELECT me.username FROM viewers me WHERE me.id = av.viewer_id), '')`
+	COALESCE(av.display_name, (SELECT me.username FROM viewers me WHERE me.id = av.viewer_id), ''),
+	av.name_confirmed`
 
 func scanAlbum(row pgx.Row) (Album, error) {
 	var a Album
-	err := row.Scan(&a.ID, &a.Title, &a.Description, &a.Role, &a.CreatedAt, &a.HostName, &a.MemberCount, &a.DisplayName)
+	err := row.Scan(&a.ID, &a.Title, &a.Description, &a.Role, &a.CreatedAt, &a.HostName, &a.MemberCount, &a.DisplayName, &a.NameConfirmed)
 	return a, err
 }
 
@@ -326,8 +327,8 @@ func (s *Service) Join(ctx context.Context, viewerID, invitationCode, displayNam
 			name = &displayName
 		}
 		tag, err := tx.Exec(ctx, `
-			INSERT INTO album_viewers (album_id, viewer_id, role, display_name) VALUES ($1, $2, $3, $4)
-			ON CONFLICT (album_id, viewer_id) DO NOTHING`, albumID, viewerID, newRole, name)
+			INSERT INTO album_viewers (album_id, viewer_id, role, display_name, name_confirmed) VALUES ($1, $2, $3, $4, $5)
+			ON CONFLICT (album_id, viewer_id) DO NOTHING`, albumID, viewerID, newRole, name, displayName != "")
 		if err != nil {
 			return fmt.Errorf("failed to join album: %w", err)
 		}
@@ -377,6 +378,28 @@ func (s *Service) promoteToHost(ctx context.Context, tx pgx.Tx, albumID, viewerI
 		return fmt.Errorf("failed to mark invitation used: %w", err)
 	}
 	return nil
+}
+
+// SetDisplayName はこのプロジェクトでの自分の表示名を設定し、設定済みにする。
+func (s *Service) SetDisplayName(ctx context.Context, albumID, viewerID, displayName string) (Album, error) {
+	name, err := cleanText("displayName", displayName, true, MaxNameLength, false)
+	if err != nil {
+		return Album{}, err
+	}
+	var a Album
+	err = s.withTx(ctx, func(tx pgx.Tx) error {
+		if _, err := role(ctx, tx, albumID, viewerID, true); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `
+			UPDATE album_viewers SET display_name = $3, name_confirmed = TRUE WHERE album_id = $1 AND viewer_id = $2`,
+			albumID, viewerID, name); err != nil {
+			return fmt.Errorf("failed to set display name: %w", err)
+		}
+		a, err = s.getAlbum(ctx, tx, albumID, viewerID)
+		return err
+	})
+	return a, err
 }
 
 // Leave はプロジェクトから退出する。ホストが1人だけの場合は退出できない（削除する）。
