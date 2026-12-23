@@ -2,6 +2,7 @@ import { forwardRef } from "react";
 import type { AlbumDetail } from "../../api/types";
 import { BackCoverPage, CoverPage, IntroductionPage, ThanksPage, yearRange } from "../album/BookPages";
 import MemoryPage from "../gallery/MemoryPage";
+import "../../pages/AlbumPage.css";
 
 type AlbumPdfSheetProps = {
   detail: AlbumDetail;

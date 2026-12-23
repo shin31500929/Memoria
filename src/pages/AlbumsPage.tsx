@@ -5,12 +5,16 @@ import { errorMessage } from "../api/client";
 import { roleLabels, type Album } from "../api/types";
 import { pendingInvite } from "../auth/AuthContext";
 import SiteHeader from "../components/SiteHeader";
+import AlbumPdfExport from "../features/pdf/AlbumPdfExport";
 
 /** ログイン後のトップ：参加しているプロジェクトの一覧・作成・参加。 */
 function AlbumsPage() {
   const navigate = useNavigate();
   const [albums, setAlbums] = useState<Album[] | null>(null);
   const [loadError, setLoadError] = useState("");
+
+  // PDF を作成中のプロジェクト。空なら作成していない。
+  const [exportingId, setExportingId] = useState("");
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -99,18 +103,42 @@ function AlbumsPage() {
                     {album.hostName} さんのプロジェクト · {album.memberCount}人が参加
                   </span>
                 </Link>
-                {album.role === "host" ? (
-                  <Link to={`/albums/${album.id}/edit`} className="text-button">
-                    編集する
-                  </Link>
-                ) : (
-                  <button type="button" className="text-button album-card-leave" onClick={() => leave(album)}>
-                    退出する
+                <div className="album-card-actions">
+                  {album.role === "host" && (
+                    <Link to={`/albums/${album.id}/edit`} className="secondary-button small">
+                      編集する
+                    </Link>
+                  )}
+                  <button
+                    type="button"
+                    className="secondary-button small"
+                    disabled={exportingId !== ""}
+                    onClick={() => {
+                      setLoadError("");
+                      setExportingId(album.id);
+                    }}
+                  >
+                    {exportingId === album.id ? "PDFを作成中…" : "PDFで保存"}
                   </button>
-                )}
+                  {album.role !== "host" && (
+                    <button type="button" className="text-button" onClick={() => leave(album)}>
+                      退出する
+                    </button>
+                  )}
+                </div>
               </li>
             ))}
           </ul>
+          {exportingId && (
+            <AlbumPdfExport
+              key={exportingId}
+              albumId={exportingId}
+              onDone={(error) => {
+                setExportingId("");
+                setLoadError(error);
+              }}
+            />
+          )}
         </div>
 
         <aside className="dashboard-side">
