@@ -5,7 +5,6 @@ import type {
   BouquetPhoto,
   Guest,
   GuestCode,
-  InvitationPreview,
   Invitation,
   IssuedInvitation,
   Member,
@@ -40,9 +39,6 @@ export const joinAlbum = (invitationCode: string, displayName = "") =>
 /** アカウントのユーザー名を変更する。 */
 export const updateAccount = (username: string) =>
   api<{ viewer: Viewer }>("/account", { method: "PATCH", json: { username } }).then((d) => d.viewer);
-
-export const previewInvitation = (invitationCode: string) =>
-  api<{ album: InvitationPreview }>("/albums/join/preview", { json: { invitationCode } }).then((d) => d.album);
 
 export const listMembers = (albumId: string) =>
   api<{ members: Member[] }>(`/albums/${albumId}/members`).then((d) => d.members);

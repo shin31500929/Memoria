@@ -30,8 +30,38 @@ a.header-username {
   text-decoration: none;
 }
 
-.join-name {
-  margin: 4px 0 20px;
+.invite-dialog {
+  width: min(calc(100% - 40px), 420px);
+  margin: auto;
+  padding: 34px 30px 28px;
+  border: none;
+  background: #fbf8f1;
+  color: #44382d;
+  text-align: center;
+  box-shadow: 0 30px 60px rgba(40, 30, 20, 0.3);
+}
+
+.invite-dialog::backdrop {
+  background: rgba(68, 56, 45, 0.45);
+}
+
+.invite-dialog h2 {
+  margin: 8px 0 14px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 400;
+  font-size: 26px;
+  overflow-wrap: anywhere;
+}
+
+.invite-dialog-question {
+  margin: 20px 0 16px;
+  font-size: 16px;
+}
+
+.invite-dialog-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
 }
 
 .header-username {

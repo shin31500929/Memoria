@@ -1,9 +1,10 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { createAlbum, joinAlbum, leaveAlbum, listAlbums } from "../api/albums";
 import { errorMessage } from "../api/client";
 import { roleLabels, type Album } from "../api/types";
 import { pendingInvite } from "../auth/AuthContext";
+import InviteDialog from "../components/InviteDialog";
 import SiteHeader from "../components/SiteHeader";
 
 /** ログイン後のトップ：参加しているプロジェクトの一覧・作成・参加。 */
@@ -20,18 +21,40 @@ function AlbumsPage() {
   const [code, setCode] = useState("");
   const [joinError, setJoinError] = useState("");
   const [joining, setJoining] = useState(false);
+  const [inviteError, setInviteError] = useState("");
+  const [invited, setInvited] = useState<{ album: Album; alreadyMember: boolean } | null>(null);
+  const started = useRef(false);
+
+  const load = useCallback(
+    () =>
+      listAlbums()
+        .then(setAlbums)
+        .catch((err) => setLoadError(errorMessage(err))),
+    [],
+  );
 
   useEffect(() => {
-    // ログイン前に招待リンクを開いていた場合は参加画面へ戻る。
-    const invite = pendingInvite.get();
-    if (invite) {
-      navigate(`/join?code=${encodeURIComponent(invite)}`, { replace: true });
-      return;
-    }
-    listAlbums()
-      .then(setAlbums)
-      .catch((err) => setLoadError(errorMessage(err)));
-  }, [navigate]);
+    // 開発時のStrictModeで2回実行されても、招待コードでの参加は1回だけにする。
+    if (started.current) return;
+    started.current = true;
+
+    const start = async () => {
+      // 招待リンクから来た場合は、先にプロジェクトを追加してから一覧を表示する。
+      const invite = pendingInvite.get();
+      if (invite) {
+        try {
+          setInvited(await joinAlbum(invite));
+        } catch (err) {
+          setInviteError(errorMessage(err));
+          setCode(invite);
+        } finally {
+          pendingInvite.clear();
+        }
+      }
+      await load();
+    };
+    void start();
+  }, [load]);
 
   const create = async (e: FormEvent) => {
     e.preventDefault();
@@ -53,7 +76,10 @@ function AlbumsPage() {
     setJoining(true);
     try {
       const result = await joinAlbum(code.trim());
-      navigate(`/albums/${result.album.id}`);
+      setCode("");
+      setInviteError("");
+      setInvited(result);
+      await load();
     } catch (err) {
       setJoinError(errorMessage(err));
     } finally {
@@ -81,6 +107,7 @@ function AlbumsPage() {
           <p className="eyebrow">MY PROJECTS</p>
           <h1 className="page-title">マイプロジェクト</h1>
 
+          {inviteError && <p className="form-error">招待されたプロジェクトを追加できませんでした。{inviteError}</p>}
           {loadError && <p className="form-error">{loadError}</p>}
           {albums === null && !loadError && <p className="muted">読み込み中…</p>}
           {albums?.length === 0 && (
@@ -155,6 +182,15 @@ function AlbumsPage() {
           </form>
         </aside>
       </section>
+
+      {invited && (
+        <InviteDialog
+          album={invited.album}
+          alreadyMember={invited.alreadyMember}
+          onOpen={() => navigate(`/albums/${invited.album.id}`)}
+          onClose={() => setInvited(null)}
+        />
+      )}
     </main>
   );
 }
