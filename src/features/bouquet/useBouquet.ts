@@ -72,7 +72,9 @@ export function useBouquet(photos: BouquetPhoto[], title: string) {
   }, [title, photos.length]);
 
   // 保存・PDF 用の1枚絵。入れ替えが続いても描き直しすぎないよう、少し待ってから描く。
+  // 画像を変更するとIDはそのままでURLだけが変わるため、URLも見る。
   const slotsKey = state.slots.join(",");
+  const urls = photos.map((p) => p.photoUrl).join(",");
   useEffect(() => {
     let cancelled = false;
     const timer = setTimeout(async () => {
@@ -90,7 +92,7 @@ export function useBouquet(photos: BouquetPhoto[], title: string) {
       clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slotsKey, ids, title]);
+  }, [slotsKey, ids, urls, title]);
 
   /** マス slot の花を抜き、順番待ちの写真と入れ替える。抜いた写真のIDを返す。 */
   const pull = (slot: number): string | null => {

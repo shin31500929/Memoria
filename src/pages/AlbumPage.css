@@ -325,37 +325,6 @@
   color: #e2d2b6;
 }
 
-/* 花束に写真を追加した結果のお知らせ。数秒で消える。 */
-.album-toast {
-  position: fixed;
-  left: 50%;
-  bottom: calc(20px + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  width: max-content;
-  max-width: calc(100% - 32px);
-  margin: 0;
-  padding: 12px 20px;
-  background: rgba(68, 56, 45, 0.94);
-  color: #f8f3e9;
-  font-size: 13px;
-  line-height: 1.6;
-  z-index: 50;
-  pointer-events: none;
-  animation: album-toast 6s forwards;
-}
-
-@keyframes album-toast {
-  0%,
-  85% {
-    opacity: 1;
-    visibility: visible;
-  }
-  100% {
-    opacity: 0;
-    visibility: hidden;
-  }
-}
-
 @media (max-width: 768px) {
   .album-main {
     padding: 10px 12px;

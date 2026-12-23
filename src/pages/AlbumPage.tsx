@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, type MouseEvent, type Pointer
 import { Link, useParams } from "react-router-dom";
 import "./AlbumPage.css";
 
-import { addBouquetPhoto, getAlbum } from "../api/albums";
+import { addBouquetPhoto, deleteBouquetPhoto, getAlbum, replaceBouquetPhoto } from "../api/albums";
 import { ApiError, errorMessage } from "../api/client";
 import { BOUQUET_PHOTO, preparePhoto } from "../api/photo";
 import type { AlbumDetail, Message } from "../api/types";
@@ -11,6 +11,7 @@ import { useAuth } from "../auth/AuthContext";
 import SiteHeader from "../components/SiteHeader";
 import { BackCoverPage, CoverPage, IntroductionPage, ThanksPage, yearRange } from "../features/album/BookPages";
 import BouquetPage from "../features/bouquet/BouquetPage";
+import BouquetPicker from "../features/bouquet/BouquetPicker";
 import { MAX_BOUQUET_UPLOADS } from "../features/bouquet/composeBouquet";
 import { useBouquet } from "../features/bouquet/useBouquet";
 import MemoryPage from "../features/gallery/MemoryPage";
@@ -51,9 +52,11 @@ function AlbumPage() {
   const { albumId = "" } = useParams();
   const [detail, setDetail] = useState<AlbumDetail | null>(null);
   const [error, setError] = useState("");
-  // アップロード中の進み具合（例：「3/8」）。空ならアップロードしていない。
+  // 花束の画像を処理しているときの表示（例：「追加しています… 3/8」）。空なら処理していない。
   const [uploading, setUploading] = useState("");
-  const [notice, setNotice] = useState<{ id: number; text: string } | null>(null);
+  const [notice, setNotice] = useState("");
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const closePicker = useCallback(() => setPickerOpen(false), []);
   const { viewer } = useAuth();
   // 見開き表示で表紙・裏表紙だけが見えているときは、本を中央へずらす。
   // めくっている間に React の再描画が起きると本が作り直されるため、クラスは DOM に直接付ける。
@@ -98,14 +101,14 @@ function AlbumPage() {
   /** 選んだ写真を1枚ずつ花束に追加する。上限を超える分は追加しない。 */
   const addPhotos = async (files: File[]) => {
     if (!detail) return;
-    setNotice(null);
+    setNotice("");
     const mine = detail.bouquet.filter((p) => p.uploadedBy.id === viewer?.id).length;
     const room = Math.max(0, Math.min(MAX_BOUQUET_PER_VIEWER - mine, MAX_BOUQUET_UPLOADS - detail.bouquet.length));
     const targets = files.slice(0, room);
     let added = 0;
     let error = "";
     for (const [i, file] of targets.entries()) {
-      setUploading(`${i + 1}/${targets.length}`);
+      setUploading(`追加しています… ${i + 1}/${targets.length}`);
       try {
         const photo = await addBouquetPhoto(albumId, await preparePhoto(file, BOUQUET_PHOTO));
         setDetail((d) => (d ? { ...d, bouquet: [...d.bouquet, photo] } : d));
@@ -118,14 +121,56 @@ function AlbumPage() {
     setUploading("");
     const skipped = files.length - added;
     const parts = [];
-    if (added > 0) parts.push(`花束に写真を${added}枚追加しました。`);
+    if (added > 0) parts.push(`花束に画像を${added}枚追加しました。`);
     if (files.length > targets.length) parts.push(`上限のため${files.length - targets.length}枚は追加できませんでした。`);
     else if (skipped > 0 && error) parts.push(`${skipped}枚は追加できませんでした（${error}）`);
-    // 表示は CSS で数秒後に消す（消すために再描画すると、めくっている途中の本が作り直されるため）。
-    setNotice({ id: Date.now(), text: parts.join("") });
+    setNotice(parts.join(""));
   };
 
-  // ページめくりはタップのみ。画面の右側で次へ、左側で前へ（表紙はどこでも次へ、裏表紙はどこでも前へ）。
+  /** 自分の画像を別の画像に変更する。花束の中の位置は変わらない。 */
+  const replacePhoto = async (photoId: string, file: File) => {
+    setNotice("");
+    setUploading("変更しています…");
+    try {
+      const photo = await replaceBouquetPhoto(albumId, photoId, await preparePhoto(file, BOUQUET_PHOTO));
+      setDetail((d) => (d ? { ...d, bouquet: d.bouquet.map((p) => (p.id === photoId ? photo : p)) } : d));
+      setNotice("画像を変更しました。");
+    } catch (err) {
+      setNotice(err instanceof ApiError || !(err instanceof Error) ? errorMessage(err) : err.message);
+    } finally {
+      setUploading("");
+    }
+  };
+
+  const removePhoto = async (photoId: string) => {
+    if (!window.confirm("この画像を花束から外しますか？")) return;
+    setNotice("");
+    try {
+      await deleteBouquetPhoto(albumId, photoId);
+      setDetail((d) => (d ? { ...d, bouquet: d.bouquet.filter((p) => p.id !== photoId) } : d));
+      setNotice("画像を花束から外しました。");
+    } catch (err) {
+      setNotice(errorMessage(err));
+    }
+  };
+
+  // 矢印キー：→ で次へ、← で前へ。本を選択していなくても使えるよう、画面全体で受け取る。
+  const dialogOpen = openMessage !== null || pickerOpen;
+  useEffect(() => {
+    if (dialogOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      // Alt/⌘ + ← はブラウザの「戻る」なので、そのままにする。
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (e.key === "ArrowRight") bookRef.current?.flipNext();
+      else if (e.key === "ArrowLeft") bookRef.current?.flipPrev();
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [dialogOpen]);
+
+  // スワイプ・ドラッグではめくらず、タップでめくる。画面の右側で次へ、左側で前へ（表紙はどこでも次へ、裏表紙はどこでも前へ）。
   const pressRef = useRef<{ x: number; y: number } | null>(null);
   const onBookPointerDown = (e: PointerEvent) => {
     pressRef.current = { x: e.clientX, y: e.clientY };
@@ -177,7 +222,11 @@ function AlbumPage() {
   const specialThanksPage = bouquetPage + 1;
   // 表紙・はじめに・花束・お礼・裏表紙の5枚＋思い出＋メッセージ。合計が奇数だと最後の見開きが崩れる。
   const needsBlankLeaf = (5 + memories.length + messagePages.length) % 2 === 1;
-  const myPhotoCount = detail.bouquet.filter((p) => p.uploadedBy.id === viewer?.id).length;
+  const myPhotos = detail.bouquet.filter((p) => p.uploadedBy.id === viewer?.id);
+  const myRemaining = Math.max(
+    0,
+    Math.min(MAX_BOUQUET_PER_VIEWER - myPhotos.length, MAX_BOUQUET_UPLOADS - detail.bouquet.length),
+  );
 
   return (
     <main className="album-page">
@@ -243,10 +292,11 @@ function AlbumPage() {
                   pageNumber={bouquetPage}
                   bouquet={bouquet}
                   photos={detail.bouquet}
-                  uploading={uploading}
-                  canUpload={myPhotoCount < MAX_BOUQUET_PER_VIEWER && detail.bouquet.length < MAX_BOUQUET_UPLOADS}
-                  myRemaining={MAX_BOUQUET_PER_VIEWER - myPhotoCount}
-                  onSelectPhotos={addPhotos}
+                  myRemaining={myRemaining}
+                  onOpenPicker={() => {
+                    setNotice("");
+                    setPickerOpen(true);
+                  }}
                 />
               </div>
 
@@ -274,10 +324,17 @@ function AlbumPage() {
 
       {openMessage && <MessageDialog message={openMessage} onClose={closeMessage} />}
 
-      {notice && (
-        <p className="album-toast" role="status" key={notice.id}>
-          {notice.text}
-        </p>
+      {pickerOpen && (
+        <BouquetPicker
+          photos={myPhotos}
+          remaining={myRemaining}
+          busy={uploading}
+          notice={notice}
+          onAdd={addPhotos}
+          onReplace={replacePhoto}
+          onRemove={removePhoto}
+          onClose={closePicker}
+        />
       )}
     </main>
   );

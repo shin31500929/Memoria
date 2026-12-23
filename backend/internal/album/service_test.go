@@ -170,6 +170,35 @@ func TestHostViewerFlow(t *testing.T) {
 		t.Fatalf("tampered signature accepted: %v", err)
 	}
 
+	// 自分の写真は差し替えられる。IDは変わらず、写真だけが新しくなる。
+	rp, err := svc.ReplaceBouquetPhoto(ctx, a.ID, viewer, vp.ID, testPhoto(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	newKey, newExp, newSig := parseFileURL(t, rp.PhotoURL)
+	if rp.ID != vp.ID || !rp.CreatedAt.Equal(vp.CreatedAt) || newKey == key {
+		t.Fatalf("unexpected replaced photo: %+v", rp)
+	}
+	obj, err = svc.OpenPhoto(ctx, newKey, newExp, newSig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = obj.Body.Close()
+	var queued int
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM r2_deletion_jobs WHERE object_key = $1`, key).Scan(&queued); err != nil || queued != 1 {
+		t.Fatalf("old photo not queued for deletion: %d %v", queued, err)
+	}
+	// 他人の写真はホストでも差し替えられず、参加者以外は写真の有無も分からない。
+	if _, err := svc.ReplaceBouquetPhoto(ctx, a.ID, viewer, hp.ID, testPhoto(t)); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("viewer replaced host photo: %v", err)
+	}
+	if _, err := svc.ReplaceBouquetPhoto(ctx, a.ID, host, vp.ID, testPhoto(t)); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("host replaced viewer photo: %v", err)
+	}
+	if _, err := svc.ReplaceBouquetPhoto(ctx, a.ID, outsider, vp.ID, testPhoto(t)); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("outsider replaced photo: %v", err)
+	}
+
 	if err := svc.DeleteBouquetPhoto(ctx, a.ID, viewer, vp.ID); err != nil {
 		t.Fatal(err)
 	}

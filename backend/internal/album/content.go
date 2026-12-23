@@ -454,6 +454,62 @@ func (s *Service) AddBouquetPhoto(ctx context.Context, albumID, viewerID string,
 	return created, nil
 }
 
+// ReplaceBouquetPhoto は花束の写真を別の写真に差し替える。投稿者本人のみ（ホストも他人の写真は差し替えられない）。
+// ID と追加日時は変えないため、花束の中の位置は変わらない。
+func (s *Service) ReplaceBouquetPhoto(ctx context.Context, albumID, viewerID, photoID string, photo Photo) (BouquetPhoto, error) {
+	if !validID(photoID) {
+		return BouquetPhoto{}, ErrNotFound
+	}
+	if _, err := role(ctx, s.pool, albumID, viewerID, false); err != nil {
+		return BouquetPhoto{}, err
+	}
+	key, err := s.uploadPhoto(ctx, albumID, "bouquet", photo)
+	if err != nil {
+		return BouquetPhoto{}, err
+	}
+
+	var updated BouquetPhoto
+	err = s.withTx(ctx, func(tx pgx.Tx) error {
+		if _, err := role(ctx, tx, albumID, viewerID, true); err != nil {
+			return err
+		}
+		var oldKey, owner string
+		err := tx.QueryRow(ctx, `
+			SELECT photo_key, viewer_id::text FROM bouquet_photos
+			WHERE id = $1 AND album_id = $2 FOR UPDATE`, photoID, albumID,
+		).Scan(&oldKey, &owner)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("failed to find bouquet photo: %w", err)
+		}
+		if owner != viewerID {
+			return ErrForbidden
+		}
+		if err := tx.QueryRow(ctx, `
+			WITH updated AS (
+				UPDATE bouquet_photos SET photo_key = $3 WHERE id = $1
+				RETURNING id, viewer_id, created_at
+			)
+			SELECT u.id::text, v.id::text, COALESCE(av.display_name, v.username), u.created_at
+			FROM updated u JOIN viewers v ON v.id = u.viewer_id
+			LEFT JOIN album_viewers av ON av.album_id = $2 AND av.viewer_id = u.viewer_id`,
+			photoID, albumID, key,
+		).Scan(&updated.ID, &updated.UploadedBy.ID, &updated.UploadedBy.Username, &updated.CreatedAt); err != nil {
+			return fmt.Errorf("failed to replace bouquet photo: %w", err)
+		}
+		return enqueueDeletion(ctx, tx, oldKey)
+	})
+	if err != nil {
+		s.discardPhoto(key)
+		return BouquetPhoto{}, err
+	}
+	updated.PhotoURL = s.signer.URL(key)
+	updated.CanDelete = true
+	return updated, nil
+}
+
 // DeleteBouquetPhoto は花束の写真を削除する。投稿者本人とホストのみ削除できる。
 func (s *Service) DeleteBouquetPhoto(ctx context.Context, albumID, viewerID, photoID string) error {
 	if !validID(photoID) {
