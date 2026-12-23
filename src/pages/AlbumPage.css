@@ -1,11 +1,13 @@
 .album-page {
-  min-height: 100vh;
+  /* 本だけを表示し、スクロールさせない。 */
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
   /* 本のページ（#f8f3e9）と見分けやすいよう、背景は一段濃い色にする。 */
   background: radial-gradient(ellipse at 50% 30%, #e6dccb 0%, #d6c8b2 100%);
   color: #44382d;
   display: flex;
   flex-direction: column;
-  overflow-x: hidden;
 }
 
 /* 連続タップで上から下りてくる「ライブラリに戻る」ボタン。キーボードで選択したときも表示する。 */
@@ -57,22 +59,12 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 10px 20px;
 }
 
-/*
- * 本の大きさ：横幅いっぱいに広げつつ、本の高さが画面の高さに収まるようにする。
- * 見開き（2ページ）の縦横比は 640:460。最低でも 560px（見開きになる幅）は確保し、
- * 画面がそれより狭いスマホ縦向きでは 1ページ表示になる。
- */
+/* 本の大きさは、画面いっぱいに収まるように features/album/bookSize.ts で決める。 */
 .book-area {
-  --book-max-height: calc(100svh - 40px);
-  width: min(100%, 1180px, max(560px, calc(var(--book-max-height) * 640 / 460)));
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  flex: none;
   position: relative;
-  padding: 10px 0;
 }
 
 /* 表紙・裏表紙だけが見えているときは、本を半ページずらして中央に置く。 */
@@ -365,11 +357,6 @@
   color: #e2d2b6;
 }
 
-@media (max-width: 768px) {
-  .album-main {
-    padding: 10px 12px;
-  }
-}
 
 /* ===== メッセージ：横長のカード ===== */
 

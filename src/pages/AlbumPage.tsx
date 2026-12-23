@@ -10,6 +10,7 @@ import type { AlbumDetail, Message } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import SiteHeader from "../components/SiteHeader";
 import { BackCoverPage, CoverPage, IntroductionPage, ThanksPage, yearRange } from "../features/album/BookPages";
+import { useBookSize } from "../features/album/bookSize";
 import BouquetPage from "../features/bouquet/BouquetPage";
 import BouquetPicker from "../features/bouquet/BouquetPicker";
 import { MAX_BOUQUET_UPLOADS } from "../features/bouquet/composeBouquet";
@@ -100,6 +101,8 @@ function AlbumPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const { pageWidth, pageHeight, single } = useBookSize();
 
   // 花束には60枚まで表示し、残りは順番待ち（花を抜くと入れ替わる）。
   const bouquet = useBouquet(detail?.bouquet ?? [], detail?.album.title ?? "");
@@ -283,17 +286,18 @@ function AlbumPage() {
       </div>
 
       <section className="album-main" onPointerDown={onBookPointerDown} onClick={onBookClick}>
-        <div className="book-area">
+        <div className="book-area" style={{ width: single ? pageWidth : pageWidth * 2 }}>
           <div className="book-shift" ref={shiftRef}>
             <HTMLFlipBook
               ref={bookRef}
-              width={320}
-              height={460}
+              width={pageWidth}
+              height={pageHeight}
               sizing="responsive"
-              minWidth={280}
-              maxWidth={640}
-              minHeight={400}
-              maxHeight={760}
+              // 本の幅が minWidth の2倍より狭いと1ページ表示、広いと見開きになる。
+              minWidth={single ? pageWidth : Math.floor(pageWidth / 2)}
+              maxWidth={pageWidth}
+              minHeight={1}
+              maxHeight={pageHeight}
               usePortrait={true}
               autoSize={true}
               hardCovers={true}
