@@ -380,6 +380,10 @@ a.header-username {
   overflow: hidden;
 }
 
+.album-card-leave {
+  align-self: flex-start;
+}
+
 .album-card-meta {
   font-size: 11px;
   color: #a49481;
@@ -460,16 +464,38 @@ a.header-username {
   cursor: default;
 }
 
-.bouquet-manage {
-  width: min(100%, 760px);
-  margin-top: 36px;
+.bouquet-picker .primary-button {
+  width: 100%;
 }
 
-.bouquet-manage h2 {
-  font-family: Georgia, serif;
-  font-weight: 400;
-  font-size: 18px;
-  text-align: center;
+.bouquet-picker-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 18px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 16px;
+}
+
+.bouquet-picker-list li > div {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 6px;
+}
+
+.bouquet-picker-list img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+
+.bouquet-picker-notice {
+  min-height: 1.6em;
+  margin: 10px 0;
+  color: #5b4939;
+  font-weight: 700;
 }
 
 .bouquet-manage ul {

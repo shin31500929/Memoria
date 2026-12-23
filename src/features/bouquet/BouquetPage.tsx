@@ -1,4 +1,3 @@
-import { useRef } from "react";
 import type { BouquetPhoto } from "../../api/types";
 import BouquetStage from "./BouquetStage";
 import { BOUQUET_SLOTS } from "./composeBouquet";
@@ -9,17 +8,13 @@ type BouquetPageProps = {
   bouquet: ReturnType<typeof useBouquet>;
   /** 花束に追加された写真（追加された順）。 */
   photos: BouquetPhoto[];
-  /** アップロード中の進み具合（例：「3/8」）。アップロード中でなければ空。 */
-  uploading: string;
-  canUpload: boolean;
   /** 自分があと何枚追加できるか。 */
   myRemaining: number;
-  onSelectPhotos: (files: File[]) => void;
+  onOpenPicker: () => void;
 };
 
 /** 最終ページ：参加者全員の写真で束ねた花束。写真をタップすると、順番待ちの写真と入れ替わる。 */
-function BouquetPage({ pageNumber, bouquet, photos, uploading, canUpload, myRemaining, onSelectPhotos }: BouquetPageProps) {
-  const inputRef = useRef<HTMLInputElement>(null);
+function BouquetPage({ pageNumber, bouquet, photos, myRemaining, onOpenPicker }: BouquetPageProps) {
   const canPull = bouquet.waiting > 0;
 
   return (
@@ -43,29 +38,12 @@ function BouquetPage({ pageNumber, bouquet, photos, uploading, canUpload, myRema
       </div>
 
       <div className="bouquet-actions">
-        <button
-          type="button"
-          className="bouquet-button primary"
-          disabled={!canUpload || uploading !== ""}
-          onClick={() => inputRef.current?.click()}
-        >
-          {uploading ? `追加しています… ${uploading}` : "写真を追加"}
+        <button type="button" className="bouquet-button primary" onClick={onOpenPicker}>
+          画像を選択
         </button>
         <button type="button" className="bouquet-button" disabled={!bouquet.imageUrl} onClick={bouquet.download}>
           画像を保存
         </button>
-        <input
-          ref={inputRef}
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          multiple
-          hidden
-          onChange={(e) => {
-            const files = Array.from(e.target.files ?? []);
-            e.target.value = "";
-            if (files.length > 0) onSelectPhotos(files);
-          }}
-        />
       </div>
       <p className="bouquet-remaining">
         {canPull

@@ -6,6 +6,7 @@ import {
   createMemory,
   createMessage,
   deleteAlbum,
+  deleteBouquetPhoto,
   deleteGuest,
   deleteMemory,
   deleteMessage,
@@ -570,6 +571,34 @@ function AlbumEditPage() {
             }}
           />
         </section>
+
+        {/* 花束の写真 */}
+        {detail.bouquet.length > 0 && (
+          <section className="panel bouquet-manage">
+            <h2 className="panel-title">花束の写真（{detail.bouquet.length}枚）</h2>
+            <ul>
+              {detail.bouquet.map((p) => (
+                <li key={p.id}>
+                  <img src={p.photoUrl} alt={`${p.uploadedBy.username}さんの写真`} loading="lazy" />
+                  <span>{p.uploadedBy.username}</span>
+                  <button
+                    type="button"
+                    className="text-button"
+                    onClick={() => {
+                      if (!window.confirm("この写真を花束から外しますか？")) return;
+                      void run(async () => {
+                        await deleteBouquetPhoto(albumId, p.id);
+                        setDetail((d) => (d ? { ...d, bouquet: d.bouquet.filter((x) => x.id !== p.id) } : d));
+                      });
+                    }}
+                  >
+                    外す
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {/* ゲスト */}
         <section className="panel">

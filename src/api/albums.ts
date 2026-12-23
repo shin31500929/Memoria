@@ -135,5 +135,14 @@ export function addBouquetPhoto(albumId: string, photo: Blob) {
   return api<{ photo: BouquetPhoto }>(`/albums/${albumId}/bouquet`, { form }).then((d) => d.photo);
 }
 
+/** 自分が追加した花束の写真を、別の写真に差し替える。 */
+export function replaceBouquetPhoto(albumId: string, photoId: string, photo: Blob) {
+  const form = new FormData();
+  form.set("photo", photo, photo.type === "image/webp" ? "photo.webp" : "photo.jpg");
+  return api<{ photo: BouquetPhoto }>(`/albums/${albumId}/bouquet/${photoId}`, { method: "PUT", form }).then(
+    (d) => d.photo,
+  );
+}
+
 export const deleteBouquetPhoto = (albumId: string, photoId: string) =>
   api<void>(`/albums/${albumId}/bouquet/${photoId}`, { method: "DELETE" });

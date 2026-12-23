@@ -71,6 +71,7 @@ func (h *AlbumHandler) Register(g *gin.RouterGroup) {
 	g.PUT("/albums/:albumId/messages/order", h.reorderMessages)
 
 	g.POST("/albums/:albumId/bouquet", h.addBouquetPhoto)
+	g.PUT("/albums/:albumId/bouquet/:photoId", h.replaceBouquetPhoto)
 	g.DELETE("/albums/:albumId/bouquet/:photoId", h.deleteBouquetPhoto)
 }
 
@@ -485,6 +486,20 @@ func (h *AlbumHandler) addBouquetPhoto(c *gin.Context) {
 		return
 	}
 	response.Success(c, http.StatusCreated, "Photo added", gin.H{"photo": p})
+}
+
+func (h *AlbumHandler) replaceBouquetPhoto(c *gin.Context) {
+	limitMultipart(c)
+	photo, ok := readPhoto(c, true, imaging.BouquetLimits)
+	if !ok {
+		return
+	}
+	p, err := h.service.ReplaceBouquetPhoto(c.Request.Context(), c.Param("albumId"), ViewerID(c), c.Param("photoId"), *photo)
+	if err != nil {
+		writeAlbumError(c, err)
+		return
+	}
+	response.Success(c, http.StatusOK, "Photo replaced", gin.H{"photo": p})
 }
 
 func (h *AlbumHandler) deleteBouquetPhoto(c *gin.Context) {
