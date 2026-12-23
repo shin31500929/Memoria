@@ -5,7 +5,6 @@ import type {
   BouquetPhoto,
   Guest,
   GuestCode,
-  InvitationPreview,
   Invitation,
   IssuedInvitation,
   Member,
@@ -30,6 +29,12 @@ export const updateAlbum = (albumId: string, title: string, description: string)
 
 export const deleteAlbum = (albumId: string) => api<void>(`/albums/${albumId}`, { method: "DELETE" });
 
+/** このプロジェクトでの自分の表示名を設定する。 */
+export const setDisplayName = (albumId: string, displayName: string) =>
+  api<{ album: Album }>(`/albums/${albumId}/membership`, { method: "PATCH", json: { displayName } }).then(
+    (d) => d.album,
+  );
+
 export const leaveAlbum = (albumId: string) =>
   api<void>(`/albums/${albumId}/membership`, { method: "DELETE" });
 
@@ -40,9 +45,6 @@ export const joinAlbum = (invitationCode: string, displayName = "") =>
 /** アカウントのユーザー名を変更する。 */
 export const updateAccount = (username: string) =>
   api<{ viewer: Viewer }>("/account", { method: "PATCH", json: { username } }).then((d) => d.viewer);
-
-export const previewInvitation = (invitationCode: string) =>
-  api<{ album: InvitationPreview }>("/albums/join/preview", { json: { invitationCode } }).then((d) => d.album);
 
 export const listMembers = (albumId: string) =>
   api<{ members: Member[] }>(`/albums/${albumId}/members`).then((d) => d.members);

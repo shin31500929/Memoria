@@ -109,6 +109,32 @@ func (f *fixture) count(t *testing.T, sql string, args ...any) int {
 	return n
 }
 
+// ホスト用・ゲスト用のコードを登録時に使うとビュワーになってしまうため、登録では受け付けない。
+func TestPostgresStoreRejectsHostAndGuestCodes(t *testing.T) {
+	for name, update := range map[string]string{
+		"host": `UPDATE album_invitations SET role = 'host', name = 'host' WHERE code_hash = $1 AND album_id = $2`,
+		"guest": `WITH g AS (INSERT INTO album_guests (album_id, name) VALUES ($2, 'guest') RETURNING id)
+			UPDATE album_invitations SET guest_id = (SELECT id FROM g) WHERE code_hash = $1`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			ctx := context.Background()
+			if _, err := f.pool.Exec(ctx, update, f.codeHash, f.albumID); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := f.store.FindInvitation(ctx, f.codeHash); !errors.Is(err, ErrInvitationNotFound) {
+				t.Errorf("FindInvitation() error = %v", err)
+			}
+			if _, err := f.store.Complete(ctx, f.params("reject-"+name)); !errors.Is(err, ErrInvitationNotFound) {
+				t.Errorf("Complete() error = %v", err)
+			}
+			if n := f.count(t, `SELECT COUNT(*) FROM album_viewers WHERE album_id = $1`, f.albumID); n != 0 {
+				t.Errorf("album_viewers = %d, want 0", n)
+			}
+		})
+	}
+}
+
 func TestPostgresStoreFindSessionAndInvitation(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()

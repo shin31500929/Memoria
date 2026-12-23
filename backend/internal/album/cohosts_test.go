@@ -48,8 +48,24 @@ func TestCoHostFlow(t *testing.T) {
 	if res.Album.Role != RoleHost || res.Album.HostName == "" || res.Album.DisplayName != "田中さん" {
 		t.Fatalf("cohost album: %+v", res.Album)
 	}
+	// 参加直後は名前が未設定。設定すると、もう一度参加しても設定済みのまま。
+	if a.NameConfirmed != true || res.Album.NameConfirmed {
+		t.Fatalf("name confirmed: creator=%v cohost=%v", a.NameConfirmed, res.Album.NameConfirmed)
+	}
+	if _, err := svc.SetDisplayName(ctx, a.ID, cohost, " "); !errors.As(err, &verr) {
+		t.Fatalf("empty display name: %v", err)
+	}
+	if _, err := svc.SetDisplayName(ctx, a.ID, other, "x"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("non-member display name: %v", err)
+	}
+	if named, err := svc.SetDisplayName(ctx, a.ID, cohost, " たなか "); err != nil || named.DisplayName != "たなか" || !named.NameConfirmed {
+		t.Fatalf("set display name: %+v %v", named, err)
+	}
+	if again, err := svc.Join(ctx, cohost, inv.Code, ""); err != nil || !again.AlreadyMember || !again.Album.NameConfirmed || again.Album.DisplayName != "たなか" {
+		t.Fatalf("rejoin: %+v %v", again, err)
+	}
 	members, err := svc.Members(ctx, a.ID, host)
-	if err != nil || len(members) != 2 || members[1].Username != "田中さん" || members[1].AccountName == "田中さん" {
+	if err != nil || len(members) != 2 || members[1].Username != "たなか" || members[1].AccountName == "たなか" {
 		t.Fatalf("members: %+v %v", members, err)
 	}
 	if _, err := svc.Update(ctx, a.ID, cohost, AlbumInput{Title: "Shared 2"}); err != nil {
@@ -78,7 +94,7 @@ func TestCoHostFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if vres.Album.DisplayName != "なまえ" {
+	if vres.Album.DisplayName != "なまえ" || !vres.Album.NameConfirmed {
 		t.Fatalf("viewer display name: %+v", vres.Album)
 	}
 	hinv, err := svc.CreateInvitation(ctx, a.ID, cohost, RoleHost, "viewer", 0)

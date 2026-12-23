@@ -57,13 +57,16 @@ func findSession(ctx context.Context, q queryer, tokenHash, lock string) (Sessio
 	return session, nil
 }
 
+// findInvitation はビュワー用の招待コードを探す。
+// 登録と同時の参加はビュワーとしてしか行えないため、ホスト用・ゲスト用のコードは対象にしない
+// （登録後に POST /albums/join で参加する）。
 func findInvitation(ctx context.Context, q queryer, codeHash, lock string) (Invitation, error) {
 	var inv Invitation
 	err := q.QueryRow(ctx, `
 		SELECT a.id::text, a.title, i.expires_at, i.revoked_at
 		FROM album_invitations i
 		JOIN albums a ON a.id = i.album_id
-		WHERE i.code_hash = $1 `+lock,
+		WHERE i.code_hash = $1 AND i.role = 'viewer' AND i.guest_id IS NULL `+lock,
 		codeHash,
 	).Scan(&inv.Album.ID, &inv.Album.Title, &inv.ExpiresAt, &inv.RevokedAt)
 	if errors.Is(err, pgx.ErrNoRows) {

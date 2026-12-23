@@ -1,13 +1,16 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { errorMessage, publicApi } from "../api/client";
-import type { Album, Viewer } from "../api/types";
+import type { Viewer } from "../api/types";
 import { pendingInvite, useAuth } from "../auth/AuthContext";
 import SiteHeader from "../components/SiteHeader";
 
-type CompleteResult = { viewer: Viewer; album: Album | null };
+type CompleteResult = { viewer: Viewer };
 
-/** Googleログイン後の初回登録（ユーザー名の設定）。招待コードは任意。 */
+/**
+ * Googleログイン後の初回登録（ユーザー名の設定）。招待コードは任意。
+ * 招待されたプロジェクトへの参加は、登録後にマイプロジェクトで行う（ホスト・ゲスト用のコードも同じ流れにするため）。
+ */
 function RegisterPage() {
   const { reload } = useAuth();
   const navigate = useNavigate();
@@ -21,13 +24,17 @@ function RegisterPage() {
     setError("");
     setSubmitting(true);
     try {
-      const result = await publicApi<CompleteResult>("/registration/complete", {
+      await publicApi<CompleteResult>("/registration/complete", {
         username: username.trim(),
-        invitationCode: invitationCode.trim(),
       });
-      pendingInvite.clear();
+      const code = invitationCode.trim();
+      if (code) {
+        pendingInvite.set(code);
+      } else {
+        pendingInvite.clear();
+      }
       await reload();
-      navigate(result.album ? `/albums/${result.album.id}` : "/albums", { replace: true });
+      navigate("/albums", { replace: true });
     } catch (err) {
       setError(errorMessage(err));
     } finally {

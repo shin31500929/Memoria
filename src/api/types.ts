@@ -16,6 +16,8 @@ export type Album = {
   createdAt: string;
   /** このプロジェクトでの自分の表示名（未設定ならアカウントのユーザー名）。 */
   displayName: string;
+  /** 本人が表示名を設定したか。false の場合は、はじめて閲覧するときに設定する。 */
+  nameConfirmed: boolean;
 };
 
 export type Memory = {
@@ -84,19 +86,6 @@ export type Invitation = {
   expiresAt: string;
   revokedAt: string | null;
   createdAt: string;
-};
-
-/** 参加前に表示する、招待コードが指すプロジェクトの情報。 */
-export type InvitationPreview = {
-  title: string;
-  hostName: string;
-  alreadyMember: boolean;
-  /** ゲスト用の招待コードの場合のゲストの名前。 */
-  guestName: string;
-  /** 参加したときのロール。 */
-  role: Role;
-  /** 参加時の表示名の初期値（コードの名前、なければアカウントのユーザー名）。 */
-  suggestedName: string;
 };
 
 export type IssuedInvitation = Invitation & { code: string };
