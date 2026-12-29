@@ -270,7 +270,8 @@ function AlbumPage() {
   const bouquetPage = firstMessagePage + messagePages.length;
   const specialThanksPage = bouquetPage + 1;
   // 表紙・はじめに・花束・お礼・裏表紙の5枚＋思い出＋メッセージ。合計が奇数だと最後の見開きが崩れる。
-  const needsBlankLeaf = (5 + memories.length + messagePages.length) % 2 === 1;
+  // 1ページずつの表示（縦向きの画面）では、白紙がそのまま1ページとして見えてしまうので入れない。
+  const needsBlankLeaf = !single && (5 + memories.length + messagePages.length) % 2 === 1;
   const myPhotos = detail.bouquet.filter((p) => p.uploadedBy.id === viewer?.id);
   const myRemaining = Math.max(
     0,

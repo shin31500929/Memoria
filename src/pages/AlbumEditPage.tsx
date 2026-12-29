@@ -140,7 +140,12 @@ function MemoryForm({ initial, submitLabel, onSubmit, onCancel }: MemoryFormProp
             type="file"
             accept="image/jpeg,image/png,image/webp"
             hidden
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            onChange={(e) => {
+              const selected = e.target.files?.[0];
+              // 選択を残すと、同じ写真を選び直したときに change が起きないため、毎回空に戻す。
+              e.target.value = "";
+              if (selected) setFile(selected);
+            }}
           />
         </label>
       </div>
