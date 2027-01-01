@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
+  createCollage,
   createGuest,
   createInvitation,
   createMemory,
@@ -21,11 +22,13 @@ import {
   reorderMessages,
   revokeInvitation,
   updateAlbum,
+  updateCollage,
   updateGuest,
   updateMemory,
   updateMessage,
 } from "../api/albums";
-import { ApiError, errorMessage } from "../api/client";
+import { errorMessage } from "../api/client";
+import { describeError } from "../api/describeError";
 import { MEMORY_PHOTO, preparePhoto } from "../api/photo";
 import { roleLabels } from "../api/types";
 import type {
@@ -41,31 +44,7 @@ import type {
   MessageInput,
 } from "../api/types";
 import SiteHeader from "../components/SiteHeader";
-
-const fieldLabels: Record<string, string> = {
-  title: "タイトル",
-  description: "説明",
-  date: "日付",
-  photoCaption: "写真のキャプション",
-  senderName: "差出人",
-  recipientName: "宛先",
-  guestId: "宛先",
-  name: "名前",
-  displayName: "表示名",
-  username: "ユーザー名",
-  content: "本文",
-  signature: "署名",
-};
-
-function describeError(err: unknown): string {
-  if (err instanceof ApiError && err.code === "VALIDATION_ERROR" && err.field) {
-    return `${fieldLabels[err.field] ?? err.field}：${err.message}`;
-  }
-  if (err instanceof ApiError || !(err instanceof Error)) {
-    return errorMessage(err);
-  }
-  return err.message;
-}
+import CollageForm from "../features/collage/CollageForm";
 
 function move<T>(list: T[], index: number, delta: number): T[] {
   const next = [...list];
@@ -74,6 +53,9 @@ function move<T>(list: T[], index: number, delta: number): T[] {
   [next[index], next[target]] = [next[target], next[index]];
   return next;
 }
+
+/** 表紙・はじめにの次から、思い出のページが始まる。 */
+const FIRST_MEMORY_PAGE = 2;
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -296,6 +278,7 @@ function AlbumEditPage() {
   const [description, setDescription] = useState("");
   const [savingInfo, setSavingInfo] = useState(false);
 
+  const [newPageKind, setNewPageKind] = useState<Memory["kind"]>("photo");
   const [editingMemory, setEditingMemory] = useState<string | null>(null);
   const [editingMessage, setEditingMessage] = useState<string | null>(null);
 
@@ -441,7 +424,20 @@ function AlbumEditPage() {
           <ul className="editor-list">
             {detail.memories.map((memory, index) => (
               <li key={memory.id} className="editor-item">
-                {editingMemory === memory.id ? (
+                {editingMemory === memory.id && memory.kind === "collage" ? (
+                  <CollageForm
+                    initial={memory}
+                    today={today()}
+                    pageNumber={FIRST_MEMORY_PAGE + index}
+                    submitLabel="保存する"
+                    onCancel={() => setEditingMemory(null)}
+                    onSubmit={async (input) => {
+                      const updated = await updateCollage(albumId, memory.id, input);
+                      setMemories(detail.memories.map((m) => (m.id === memory.id ? updated : m)));
+                      setEditingMemory(null);
+                    }}
+                  />
+                ) : editingMemory === memory.id ? (
                   <MemoryForm
                     initial={memory}
                     submitLabel="保存する"
@@ -454,9 +450,12 @@ function AlbumEditPage() {
                   />
                 ) : (
                   <div className="editor-summary">
-                    <img src={memory.photoUrl} alt="" loading="lazy" />
+                    <img src={memory.photos[0]?.photoUrl ?? memory.photoUrl} alt="" loading="lazy" />
                     <div>
                       <strong>{memory.title}</strong>
+                      {memory.kind === "collage" && (
+                        <span className="role-badge">コラージュ {memory.photos.length}枚</span>
+                      )}
                       <span className="muted small">{memory.date.replaceAll("-", ".")}</span>
                     </div>
                     <div className="editor-item-actions">
@@ -495,13 +494,35 @@ function AlbumEditPage() {
             ))}
           </ul>
           <h3 className="sub-title">ページを追加</h3>
-          <MemoryForm
-            submitLabel="追加する"
-            onSubmit={async (input, photo) => {
-              const created = await createMemory(albumId, input, photo!);
-              setMemories([...detail.memories, created]);
-            }}
-          />
+          <div className="page-kinds" role="group" aria-label="ページの種類">
+            <button type="button" aria-pressed={newPageKind === "photo"} onClick={() => setNewPageKind("photo")}>
+              写真1枚
+            </button>
+            <button type="button" aria-pressed={newPageKind === "collage"} onClick={() => setNewPageKind("collage")}>
+              コラージュ
+            </button>
+          </div>
+          {/* 切り替えても入力中の内容が消えないよう、両方を残して片方だけ表示する。 */}
+          <div hidden={newPageKind !== "photo"}>
+            <MemoryForm
+              submitLabel="追加する"
+              onSubmit={async (input, photo) => {
+                const created = await createMemory(albumId, input, photo!);
+                setMemories([...detail.memories, created]);
+              }}
+            />
+          </div>
+          <div hidden={newPageKind !== "collage"}>
+            <CollageForm
+              today={today()}
+              pageNumber={FIRST_MEMORY_PAGE + detail.memories.length}
+              submitLabel="追加する"
+              onSubmit={async (input) => {
+                const created = await createCollage(albumId, input);
+                setMemories([...detail.memories, created]);
+              }}
+            />
+          </div>
         </section>
 
         {/* メッセージ */}

@@ -33,6 +33,8 @@ const (
 	MaxHostedAlbums      = 20
 	MaxMemoriesPerAlbum  = 100
 	MaxMessagesPerAlbum  = 100
+	MinCollagePhotos     = 2
+	MaxCollagePhotos     = 9
 	MaxBouquetPerAlbum   = 300 // 花束に咲くのは60枚まで。残りはフロントの待ち行列で入れ替える
 	MaxGuestsPerAlbum    = 100
 	MaxHostsPerAlbum     = 10
@@ -84,7 +86,23 @@ type Album struct {
 	NameConfirmed bool `json:"nameConfirmed"`
 }
 
-// Memory は思い出のページ（写真とテキスト）。
+// MemoryKind は思い出のページの種類。
+type MemoryKind string
+
+const (
+	// MemoryKindPhoto は写真1枚のページ。
+	MemoryKindPhoto MemoryKind = "photo"
+	// MemoryKindCollage は複数の写真を並べたページ。
+	MemoryKindCollage MemoryKind = "collage"
+)
+
+// CollagePhoto はコラージュの写真。
+type CollagePhoto struct {
+	ID       string `json:"id"`
+	PhotoURL string `json:"photoUrl"`
+}
+
+// Memory は思い出のページ（写真とテキスト）。コラージュもこの種類の1つとして、同じ並び順で管理する。
 type Memory struct {
 	ID           string `json:"id"`
 	SortOrder    int    `json:"sortOrder"`
@@ -93,7 +111,13 @@ type Memory struct {
 	Description  string `json:"description"`
 	PhotoURL     string `json:"photoUrl"`
 	PhotoCaption string `json:"photoCaption"`
-	photoKey     string
+	// Kind はページの種類。
+	Kind MemoryKind `json:"kind"`
+	// Layout はコラージュの写真の並べ方（写真1枚のページでは空）。
+	Layout string `json:"layout"`
+	// Photos はコラージュの写真（写真1枚のページでは空）。
+	Photos   []CollagePhoto `json:"photos"`
+	photoKey string
 }
 
 // Message はメッセージのページ。
@@ -193,6 +217,21 @@ type MemoryInput struct {
 	Date         string
 	Description  string
 	PhotoCaption string
+}
+
+// CollageItem はコラージュに並べる写真。Photoがあれば新しい写真、なければIDの既存の写真を使う。
+type CollageItem struct {
+	ID    string
+	Photo *Photo
+}
+
+// CollageInput はコラージュの作成・更新の入力。Photosは並べる順。
+type CollageInput struct {
+	Title       string
+	Date        string
+	Description string
+	Layout      string
+	Photos      []CollageItem
 }
 
 // MessageInput はメッセージの作成・更新の入力。

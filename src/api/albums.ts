@@ -3,6 +3,7 @@ import type {
   Album,
   AlbumDetail,
   BouquetPhoto,
+  CollageInput,
   Guest,
   GuestCode,
   Invitation,
@@ -110,6 +111,33 @@ export const updateMemory = (albumId: string, memoryId: string, input: MemoryInp
     form: memoryForm(input, photo),
   }).then((d) => d.memory);
 
+function collageForm(input: CollageInput): FormData {
+  const form = new FormData();
+  form.set("title", input.title);
+  form.set("date", input.date);
+  form.set("description", input.description);
+  form.set("layout", input.layout);
+  for (const photo of input.photos) {
+    if (typeof photo === "string") {
+      form.append("photoOrder", photo);
+    } else {
+      form.append("photoOrder", "new");
+      form.append("photos", photo, photo.type === "image/webp" ? "photo.webp" : "photo.jpg");
+    }
+  }
+  return form;
+}
+
+export const createCollage = (albumId: string, input: CollageInput) =>
+  api<{ memory: Memory }>(`/albums/${albumId}/collages`, { form: collageForm(input) }).then((d) => d.memory);
+
+export const updateCollage = (albumId: string, memoryId: string, input: CollageInput) =>
+  api<{ memory: Memory }>(`/albums/${albumId}/collages/${memoryId}`, {
+    method: "PATCH",
+    form: collageForm(input),
+  }).then((d) => d.memory);
+
+/** 思い出のページを削除する（コラージュも同じ）。 */
 export const deleteMemory = (albumId: string, memoryId: string) =>
   api<void>(`/albums/${albumId}/memories/${memoryId}`, { method: "DELETE" });
 
