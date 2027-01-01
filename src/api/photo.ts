@@ -9,6 +9,9 @@ export interface PhotoPreset {
 /** 思い出ページの写真。見開きいっぱいに表示されるので少し大きめに残す。 */
 export const MEMORY_PHOTO: PhotoPreset = { maxDimension: 1600, quality: 0.82 };
 
+/** コラージュの写真。1ページに複数枚並ぶので、思い出の写真より少し小さくする。 */
+export const COLLAGE_PHOTO: PhotoPreset = { maxDimension: 1280, quality: 0.8 };
+
 /** 花束の写真。小さく並ぶだけなので小さめに縮小する。 */
 export const BOUQUET_PHOTO: PhotoPreset = { maxDimension: 1024, quality: 0.8 };
 

@@ -667,6 +667,117 @@ a.header-username {
   gap: 14px;
 }
 
+/* 追加するページの種類（写真1枚 / コラージュ）の切り替え。 */
+.page-kinds {
+  display: flex;
+  margin-bottom: 18px;
+}
+
+.page-kinds button {
+  flex: 0 1 160px;
+  min-height: 42px;
+  background: #fffdf8;
+  border: 1px solid #cbb89c;
+  color: #5b4939;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.page-kinds button + button {
+  border-left: 0;
+}
+
+.page-kinds button[aria-pressed="true"] {
+  background: #5b4939;
+  border-color: #5b4939;
+  color: #f5f1e8;
+}
+
+.collage-preview {
+  flex: 0 0 260px;
+}
+
+.collage-preview .album-leaf {
+  aspect-ratio: 320 / 460;
+  box-shadow: 0 8px 20px rgba(69, 52, 35, 0.14);
+}
+
+.collage-preview-empty {
+  height: 100%;
+  box-sizing: border-box;
+  padding: 24px;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  color: #86694a;
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.collage-layouts {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  font-size: 14px;
+}
+
+.collage-layouts legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: #80664c;
+}
+
+.collage-layouts label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  cursor: pointer;
+}
+
+.collage-layouts input {
+  accent-color: #5b4939;
+}
+
+.collage-photos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: 10px;
+}
+
+.collage-photos img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+
+.collage-photos li > div {
+  display: flex;
+}
+
+.collage-photos .icon-button {
+  flex: 1;
+  min-width: 0;
+}
+
+.collage-add {
+  align-self: flex-start;
+  cursor: pointer;
+}
+
+.collage-form .form-error {
+  white-space: pre-line;
+}
+
 .invite-issued {
   margin-top: 18px;
   padding: 20px;
@@ -773,6 +884,12 @@ a.header-username {
   .editor-photo {
     flex-basis: auto;
     width: 100%;
+  }
+
+  .collage-preview {
+    flex-basis: auto;
+    width: min(100%, 300px);
+    align-self: center;
   }
 
   .editor-photo > img,

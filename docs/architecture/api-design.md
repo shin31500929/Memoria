@@ -212,12 +212,16 @@ Googleログイン後、未登録のユーザーはユーザー名を登録す�
 |---|---|---|
 | POST | /albums/:albumId/memories | 思い出のページ追加（multipart: `photo`, `title`, `date`(YYYY-MM-DD), `description`, `photoCaption`） |
 | PATCH | /albums/:albumId/memories/:memoryId | 更新（multipart。`photo`は任意） |
-| DELETE | /albums/:albumId/memories/:memoryId | 削除 |
-| PUT | /albums/:albumId/memories/order | 並び替え `{ "ids": [...] }`（全件を指定） |
+| POST | /albums/:albumId/collages | コラージュのページ追加（multipart: `title`, `date`, `description`, `layout`(`grid`/`feature`/`scatter`), `photoOrder`, `photos`）。写真は2〜9枚 |
+| PATCH | /albums/:albumId/collages/:memoryId | コラージュの更新（項目は追加と同じ）。`photoOrder`に含まれない既存の写真は削除する |
+| DELETE | /albums/:albumId/memories/:memoryId | 削除（コラージュも同じ） |
+| PUT | /albums/:albumId/memories/order | 並び替え `{ "ids": [...] }`（コラージュを含む全件を指定） |
 | POST | /albums/:albumId/messages | メッセージ追加（JSON: `senderName`, `recipientName`, `guestId`, `content`, `signature`）。`guestId`を指定すると宛名はゲストの名前になり、そのゲストとホスト・ビュワーにだけ表示される。`guestId`がnullなら`recipientName`必須で全員に表示 |
 | PATCH | /albums/:albumId/messages/:messageId | 更新 |
 | DELETE | /albums/:albumId/messages/:messageId | 削除 |
 | PUT | /albums/:albumId/messages/order | 並び替え |
+
+コラージュは思い出のページの1種（`kind: "collage"`）で、`memories`の一覧に写真1枚のページ（`kind: "photo"`）と同じ並び順で含まれる。`photoOrder`は並べる順に繰り返し指定し、値は保存済みの写真のIDか、新しい写真を表す`new`とする。`new`には`photos`のファイルを先頭から順に割り当てる。
 
 ## 8. 花束API・写真配信
 

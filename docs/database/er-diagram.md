@@ -141,6 +141,7 @@ erDiagram
 | albums | album_viewers | 1:N | CASCADE | 1アルバムに複数のユーザーが参加可能 |
 | albums | album_invitations | 1:N | CASCADE | 1アルバムに複数の招待コードを発行可能 |
 | albums | memories | 1:N | CASCADE | 1アルバムに複数のMemoryを登録可能 |
+| memories | memory_photos | 1:N | CASCADE | コラージュのページに複数の写真を登録可能 |
 | albums | messages | 1:N | CASCADE | 1アルバムに複数のMessageを登録可能 |
 
 ## 4. Tables Without Direct Foreign Keys

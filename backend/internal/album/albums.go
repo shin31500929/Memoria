@@ -157,16 +157,14 @@ func (s *Service) Delete(ctx context.Context, albumID, viewerID string) error {
 		if err := requireHost(ctx, tx, albumID, viewerID, true); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `
-			SELECT photo_key FROM memories WHERE album_id = $1
+		keys, err := collectKeys(tx.Query(ctx, `
+			SELECT photo_key FROM memories WHERE album_id = $1 AND photo_key IS NOT NULL
 			UNION
-			SELECT photo_key FROM bouquet_photos WHERE album_id = $1`, albumID)
+			SELECT p.photo_key FROM memory_photos p JOIN memories m ON m.id = p.memory_id WHERE m.album_id = $1
+			UNION
+			SELECT photo_key FROM bouquet_photos WHERE album_id = $1`, albumID))
 		if err != nil {
-			return fmt.Errorf("failed to list photos: %w", err)
-		}
-		keys, err := pgx.CollectRows(rows, pgx.RowTo[string])
-		if err != nil {
-			return fmt.Errorf("failed to list photos: %w", err)
+			return err
 		}
 		if err := enqueueDeletion(ctx, tx, keys...); err != nil {
 			return err

@@ -250,6 +250,45 @@
   object-fit: cover;
 }
 
+/* コラージュ。写真の位置は features/collage/collageLayout.ts で決め、枠の余白で写真の間をあける。 */
+.collage {
+  flex: 1 1 auto;
+  min-height: 45%;
+  position: relative;
+  /* 枠の余白の分だけ広げて、写真の端を見出しの左端にそろえる。 */
+  margin: 0 calc(-3 * var(--px));
+}
+
+.collage-frame {
+  position: absolute;
+  box-sizing: border-box;
+  padding: calc(3 * var(--px));
+}
+
+.collage-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  object-fit: cover;
+  box-shadow: 0 4px 10px rgba(65, 48, 30, 0.12);
+}
+
+/* 散りばめる：白いふちの写真を傾けて重ねる。 */
+.collage[data-layout="scatter"] {
+  margin: calc(4 * var(--px));
+}
+
+.collage[data-layout="scatter"] .collage-frame {
+  padding: 0;
+}
+
+.collage[data-layout="scatter"] img {
+  border: calc(5 * var(--px)) solid #fffdf8;
+  border-bottom-width: calc(14 * var(--px));
+  box-shadow: 0 5px 14px rgba(65, 48, 30, 0.24);
+}
+
 .photo-caption {
   text-align: center;
   font-family: Georgia, serif;

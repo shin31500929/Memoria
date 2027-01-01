@@ -18,7 +18,7 @@ var ErrInvalidKey = errors.New("storage: invalid object key")
 
 // keyPattern はアプリが発行するオブジェクトキーの形式。
 // 例: albums/<uuid>/memories/<uuid>.jpg
-var keyPattern = regexp.MustCompile(`^albums/[0-9a-f-]{36}/(memories|bouquet)/[0-9a-f-]{36}\.(jpg|png|webp)$`)
+var keyPattern = regexp.MustCompile(`^albums/[0-9a-f-]{36}/(memories|collages|bouquet)/[0-9a-f-]{36}\.(jpg|png|webp)$`)
 
 // ValidKey はキーがアプリの発行する形式かどうかを返す。パストラバーサル対策を兼ねる。
 func ValidKey(key string) bool {

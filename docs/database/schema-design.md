@@ -172,7 +172,9 @@ ViewerとAlbumの所属関係を管理する。
 | title | VARCHAR(255) | NOT NULL | タイトル |
 | date | DATE | NOT NULL | 思い出の日付 |
 | description | TEXT | NOT NULL | 説明 |
-| photo_key | TEXT | NOT NULL | R2オブジェクトキー |
+| kind | VARCHAR(20) | NOT NULL, DEFAULT 'photo' | ページの種類（photo / collage） |
+| layout | VARCHAR(20) | NULL可 | コラージュの並べ方（grid / feature / scatter）。photoではNULL |
+| photo_key | TEXT | photoでは必須、collageではNULL | R2オブジェクトキー |
 | photo_caption | TEXT | NOT NULL | 写真の説明 |
 | created_at | TIMESTAMPTZ | NOT NULL, DEFAULT CURRENT_TIMESTAMP | 作成日時 |
 | updated_at | TIMESTAMPTZ | NOT NULL, DEFAULT CURRENT_TIMESTAMP | 更新日時 |
@@ -188,6 +190,18 @@ ViewerとAlbumの所属関係を管理する。
 - 写真の公開URLを永続的な識別子として扱わない。
 - オブジェクトキーはアップロードごとに新規生成し、再利用しない。
 - Memory削除時はR2削除ジョブを同一DBトランザクション内で登録する。
+
+#### memory_photos
+
+コラージュ（kind = collage）の写真を管理する。1ページ2〜9枚（枚数はアプリケーションで検証する）。
+
+| Column | Type | Constraint | Description |
+|---|---|---|---|
+| id | UUID | PK, DEFAULT gen_random_uuid() | 写真ID |
+| memory_id | UUID | FK (CASCADE), NOT NULL | コラージュのMemory ID |
+| sort_order | INTEGER | NOT NULL | 並べる順。UNIQUE(memory_id, sort_order)（DEFERRABLE） |
+| photo_key | TEXT | UNIQUE, NOT NULL | R2オブジェクトキー |
+| created_at | TIMESTAMPTZ | NOT NULL, DEFAULT CURRENT_TIMESTAMP | 作成日時 |
 - Album削除時も関連MemoryのR2削除ジョブを登録する。
 
 ### 3.7 messages
@@ -413,6 +427,7 @@ Cloudflare R2上のオブジェクト削除処理を管理するOutboxテーブ�
 | album_viewers | viewer_id | viewers.id | CASCADE |
 | album_invitations | album_id | albums.id | CASCADE |
 | memories | album_id | albums.id | CASCADE |
+| memory_photos | memory_id | memories.id | CASCADE |
 | messages | album_id | albums.id | CASCADE |
 | refresh_tokens | viewer_id | viewers.id | CASCADE |
 

@@ -20,6 +20,9 @@ export type Album = {
   nameConfirmed: boolean;
 };
 
+/** コラージュの並べ方。grid: きれいに並べる / feature: 1枚を大きく / scatter: 散りばめる */
+export type CollageLayout = "grid" | "feature" | "scatter";
+
 export type Memory = {
   id: string;
   sortOrder: number;
@@ -28,6 +31,12 @@ export type Memory = {
   description: string;
   photoUrl: string;
   photoCaption: string;
+  /** photo: 写真1枚のページ / collage: 複数の写真を並べたページ */
+  kind: "photo" | "collage";
+  /** コラージュの並べ方（写真1枚のページでは空）。 */
+  layout: CollageLayout | "";
+  /** コラージュの写真（写真1枚のページでは空）。 */
+  photos: { id: string; photoUrl: string }[];
 };
 
 export type Message = {
@@ -95,6 +104,15 @@ export type MemoryInput = {
   date: string;
   description: string;
   photoCaption: string;
+};
+
+export type CollageInput = {
+  title: string;
+  date: string;
+  description: string;
+  layout: CollageLayout;
+  /** 並べる順の写真。新しい写真は Blob、保存済みの写真は ID で指定する。 */
+  photos: (Blob | string)[];
 };
 
 export type MessageInput = {

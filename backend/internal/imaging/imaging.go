@@ -40,6 +40,8 @@ type Limits struct {
 var (
 	// MemoryLimits は思い出ページの写真の上限（フロントは長辺1600pxで送る）。
 	MemoryLimits = Limits{MaxDimension: 2048, MaxBytes: 1 << 20}
+	// CollageLimits はコラージュの写真の上限（フロントは長辺1280pxで送る）。
+	CollageLimits = Limits{MaxDimension: 1600, MaxBytes: 1 << 20}
 	// BouquetLimits は花束の写真の上限（小さく表示されるため、フロントは長辺1024pxで送る）。
 	BouquetLimits = Limits{MaxDimension: 1280, MaxBytes: 512 << 10}
 )

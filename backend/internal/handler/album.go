@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io"
 	"log"
+	"mime/multipart"
 	"net/http"
 	"strconv"
 	"time"
@@ -22,6 +23,10 @@ const (
 
 	// maxMultipartOverhead は写真以外のフォーム項目の上限。
 	maxMultipartOverhead = 64 << 10
+	// maxCollageBytes はコラージュの写真の合計サイズの上限（通常はフロントが縮小して送るため十分小さい）。
+	maxCollageBytes = 30 << 20
+	// newCollagePhoto はphotoOrderで、新しく送信した写真の位置を表す値。
+	newCollagePhoto = "new"
 )
 
 // AlbumHandler はプロジェクト関連のAPI。
@@ -64,6 +69,9 @@ func (h *AlbumHandler) Register(g *gin.RouterGroup) {
 	g.POST("/albums/:albumId/memories", h.createMemory)
 	g.PATCH("/albums/:albumId/memories/:memoryId", h.updateMemory)
 	g.DELETE("/albums/:albumId/memories/:memoryId", h.deleteMemory)
+	// コラージュは思い出のページの1種で、削除と並び替えはmemoriesのAPIを使う。
+	g.POST("/albums/:albumId/collages", h.createCollage)
+	g.PATCH("/albums/:albumId/collages/:memoryId", h.updateCollage)
 	g.PUT("/albums/:albumId/memories/order", h.reorderMemories)
 
 	g.POST("/albums/:albumId/messages", h.createMessage)
@@ -356,6 +364,11 @@ func readPhoto(c *gin.Context, required bool, limits imaging.Limits) (*album.Pho
 		response.ErrorWithCode(c, http.StatusBadRequest, codeValidationError, "photo is required")
 		return nil, false
 	}
+	return processPhoto(c, file, limits)
+}
+
+// processPhoto は送信された1枚の写真を読み込んで検証し、保存用に縮小・圧縮する。fileは閉じる。
+func processPhoto(c *gin.Context, file multipart.File, limits imaging.Limits) (*album.Photo, bool) {
 	defer func() { _ = file.Close() }()
 
 	data, err := io.ReadAll(io.LimitReader(file, album.MaxPhotoBytes+1))
@@ -421,6 +434,84 @@ func (h *AlbumHandler) updateMemory(c *gin.Context) {
 		return
 	}
 	response.Success(c, http.StatusOK, "Memory updated", gin.H{"memory": m})
+}
+
+// collageInput はコラージュのフォームを読み込む。
+// photoOrderは並べる順に、既存の写真のIDか "new" を繰り返す。"new" にはphotosのファイルを先頭から割り当てる。
+func collageInput(c *gin.Context) (album.CollageInput, bool) {
+	var in album.CollageInput
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxCollageBytes+maxMultipartOverhead)
+	form, err := c.MultipartForm()
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			response.ErrorWithCode(c, http.StatusRequestEntityTooLarge, codeUnsupportedPhoto, "Photos must be 30MB or smaller in total")
+		} else {
+			response.ErrorWithCode(c, http.StatusBadRequest, codeValidationError, "Invalid form")
+		}
+		return in, false
+	}
+	order, files := form.Value["photoOrder"], form.File["photos"]
+	added := 0
+	for _, v := range order {
+		if v == newCollagePhoto {
+			added++
+		}
+	}
+	if added != len(files) || len(order) > album.MaxCollagePhotos {
+		response.ErrorWithCode(c, http.StatusBadRequest, codeValidationError, "photoOrder does not match photos")
+		return in, false
+	}
+	in = album.CollageInput{
+		Title:       c.PostForm("title"),
+		Date:        c.PostForm("date"),
+		Description: c.PostForm("description"),
+		Layout:      c.PostForm("layout"),
+	}
+	for _, v := range order {
+		if v != newCollagePhoto {
+			in.Photos = append(in.Photos, album.CollageItem{ID: v})
+			continue
+		}
+		file, err := files[0].Open()
+		files = files[1:]
+		if err != nil {
+			response.ErrorWithCode(c, http.StatusBadRequest, codeValidationError, "Failed to read photo")
+			return in, false
+		}
+		photo, ok := processPhoto(c, file, imaging.CollageLimits)
+		if !ok {
+			return in, false
+		}
+		in.Photos = append(in.Photos, album.CollageItem{Photo: photo})
+	}
+	return in, true
+}
+
+func (h *AlbumHandler) createCollage(c *gin.Context) {
+	in, ok := collageInput(c)
+	if !ok {
+		return
+	}
+	m, err := h.service.CreateCollage(c.Request.Context(), c.Param("albumId"), ViewerID(c), in)
+	if err != nil {
+		writeAlbumError(c, err)
+		return
+	}
+	response.Success(c, http.StatusCreated, "Collage created", gin.H{"memory": m})
+}
+
+func (h *AlbumHandler) updateCollage(c *gin.Context) {
+	in, ok := collageInput(c)
+	if !ok {
+		return
+	}
+	m, err := h.service.UpdateCollage(c.Request.Context(), c.Param("albumId"), ViewerID(c), c.Param("memoryId"), in)
+	if err != nil {
+		writeAlbumError(c, err)
+		return
+	}
+	response.Success(c, http.StatusOK, "Collage updated", gin.H{"memory": m})
 }
 
 func (h *AlbumHandler) deleteMemory(c *gin.Context) {

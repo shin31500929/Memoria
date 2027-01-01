@@ -11,9 +11,11 @@ import (
 
 // ---- Memories ----
 
+const memoryColumns = `id::text, sort_order, title, date, description, COALESCE(photo_key, ''), photo_caption, kind, COALESCE(layout, '')`
+
 func (s *Service) listMemories(ctx context.Context, albumID string) ([]Memory, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT id::text, sort_order, title, date, description, photo_key, photo_caption
+		SELECT `+memoryColumns+`
 		FROM memories WHERE album_id = $1 ORDER BY sort_order`, albumID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list memories: %w", err)
@@ -27,7 +29,24 @@ func (s *Service) listMemories(ctx context.Context, albumID string) ([]Memory, e
 		}
 		list = append(list, m)
 	}
-	return list, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to list memories: %w", err)
+	}
+	return list, s.attachCollagePhotos(ctx, albumID, list)
+}
+
+// nextMemoryOrder は追加するページの並び順を返す。上限に達している場合はErrLimitExceeded。
+func nextMemoryOrder(ctx context.Context, tx pgx.Tx, albumID string) (int, error) {
+	var count, next int
+	if err := tx.QueryRow(ctx, `
+		SELECT COUNT(*), COALESCE(MAX(sort_order) + 1, 0) FROM memories WHERE album_id = $1`, albumID,
+	).Scan(&count, &next); err != nil {
+		return 0, fmt.Errorf("failed to count memories: %w", err)
+	}
+	if count >= MaxMemoriesPerAlbum {
+		return 0, ErrLimitExceeded
+	}
+	return next, nil
 }
 
 func (s *Service) scanMemory(row pgx.Row) (Memory, error) {
@@ -35,14 +54,17 @@ func (s *Service) scanMemory(row pgx.Row) (Memory, error) {
 		m    Memory
 		date time.Time
 	)
-	if err := row.Scan(&m.ID, &m.SortOrder, &m.Title, &date, &m.Description, &m.photoKey, &m.PhotoCaption); err != nil {
+	if err := row.Scan(&m.ID, &m.SortOrder, &m.Title, &date, &m.Description, &m.photoKey, &m.PhotoCaption, &m.Kind, &m.Layout); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return Memory{}, ErrNotFound
 		}
 		return Memory{}, fmt.Errorf("failed to scan memory: %w", err)
 	}
 	m.Date = date.Format(time.DateOnly)
-	m.PhotoURL = s.signer.URL(m.photoKey)
+	m.Photos = []CollagePhoto{}
+	if m.photoKey != "" {
+		m.PhotoURL = s.signer.URL(m.photoKey)
+	}
 	return m, nil
 }
 
@@ -66,19 +88,14 @@ func (s *Service) CreateMemory(ctx context.Context, albumID, viewerID string, in
 		if err := requireHost(ctx, tx, albumID, viewerID, true); err != nil {
 			return err
 		}
-		var count, next int
-		if err := tx.QueryRow(ctx, `
-			SELECT COUNT(*), COALESCE(MAX(sort_order) + 1, 0) FROM memories WHERE album_id = $1`, albumID,
-		).Scan(&count, &next); err != nil {
-			return fmt.Errorf("failed to count memories: %w", err)
-		}
-		if count >= MaxMemoriesPerAlbum {
-			return ErrLimitExceeded
+		next, err := nextMemoryOrder(ctx, tx, albumID)
+		if err != nil {
+			return err
 		}
 		created, err = s.scanMemory(tx.QueryRow(ctx, `
 			INSERT INTO memories (album_id, sort_order, title, date, description, photo_key, photo_caption)
 			VALUES ($1, $2, $3, $4, $5, $6, $7)
-			RETURNING id::text, sort_order, title, date, description, photo_key, photo_caption`,
+			RETURNING `+memoryColumns,
 			albumID, next, in.Title, in.Date, in.Description, key, in.PhotoCaption))
 		return err
 	})
@@ -115,7 +132,7 @@ func (s *Service) UpdateMemory(ctx context.Context, albumID, viewerID, memoryID 
 		}
 		var oldKey string
 		err := tx.QueryRow(ctx, `
-			SELECT photo_key FROM memories WHERE id = $1 AND album_id = $2 FOR UPDATE`, memoryID, albumID,
+			SELECT photo_key FROM memories WHERE id = $1 AND album_id = $2 AND kind = 'photo' FOR UPDATE`, memoryID, albumID,
 		).Scan(&oldKey)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
@@ -134,7 +151,7 @@ func (s *Service) UpdateMemory(ctx context.Context, albumID, viewerID, memoryID 
 			UPDATE memories
 			SET title = $3, date = $4, description = $5, photo_caption = $6, photo_key = $7, updated_at = now()
 			WHERE id = $1 AND album_id = $2
-			RETURNING id::text, sort_order, title, date, description, photo_key, photo_caption`,
+			RETURNING `+memoryColumns,
 			memoryID, albumID, in.Title, in.Date, in.Description, in.PhotoCaption, key))
 		return err
 	})
@@ -147,7 +164,7 @@ func (s *Service) UpdateMemory(ctx context.Context, albumID, viewerID, memoryID 
 	return updated, nil
 }
 
-// DeleteMemory は思い出のページを削除する（ホストのみ）。
+// DeleteMemory は思い出のページ（コラージュを含む）を削除する（ホストのみ）。
 func (s *Service) DeleteMemory(ctx context.Context, albumID, viewerID, memoryID string) error {
 	if !validID(memoryID) {
 		return ErrNotFound
@@ -156,17 +173,22 @@ func (s *Service) DeleteMemory(ctx context.Context, albumID, viewerID, memoryID 
 		if err := requireHost(ctx, tx, albumID, viewerID, true); err != nil {
 			return err
 		}
-		var key string
-		err := tx.QueryRow(ctx, `
-			DELETE FROM memories WHERE id = $1 AND album_id = $2 RETURNING photo_key`, memoryID, albumID,
-		).Scan(&key)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrNotFound
+		keys, err := collectKeys(tx.Query(ctx, `
+			SELECT photo_key FROM memories WHERE id = $1 AND album_id = $2 AND photo_key IS NOT NULL
+			UNION
+			SELECT p.photo_key FROM memory_photos p JOIN memories m ON m.id = p.memory_id
+			WHERE m.id = $1 AND m.album_id = $2`, memoryID, albumID))
+		if err != nil {
+			return err
 		}
+		tag, err := tx.Exec(ctx, `DELETE FROM memories WHERE id = $1 AND album_id = $2`, memoryID, albumID)
 		if err != nil {
 			return fmt.Errorf("failed to delete memory: %w", err)
 		}
-		return enqueueDeletion(ctx, tx, key)
+		if tag.RowsAffected() == 0 {
+			return ErrNotFound
+		}
+		return enqueueDeletion(ctx, tx, keys...)
 	})
 }
 

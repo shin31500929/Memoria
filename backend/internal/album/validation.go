@@ -1,6 +1,7 @@
 package album
 
 import (
+	"fmt"
 	"regexp"
 	"strings"
 	"time"
@@ -61,6 +62,37 @@ func (in MemoryInput) clean() (MemoryInput, error) {
 	in.Date = strings.TrimSpace(in.Date)
 	if _, err := time.Parse(time.DateOnly, in.Date); err != nil {
 		return in, &ValidationError{Field: "date", Message: "日付はYYYY-MM-DD形式で入力してください"}
+	}
+	return in, nil
+}
+
+func (in CollageInput) clean() (CollageInput, error) {
+	text, err := MemoryInput{Title: in.Title, Date: in.Date, Description: in.Description}.clean()
+	if err != nil {
+		return in, err
+	}
+	in.Title, in.Date, in.Description = text.Title, text.Date, text.Description
+	switch in.Layout {
+	case "grid", "feature", "scatter":
+	default:
+		return in, &ValidationError{Field: "layout", Message: "並べ方を選んでください"}
+	}
+	if len(in.Photos) < MinCollagePhotos || len(in.Photos) > MaxCollagePhotos {
+		return in, &ValidationError{
+			Field:   "photos",
+			Message: fmt.Sprintf("%d〜%d枚選んでください", MinCollagePhotos, MaxCollagePhotos),
+		}
+	}
+	seen := map[string]bool{}
+	for _, item := range in.Photos {
+		if item.Photo != nil {
+			continue
+		}
+		id := strings.ToLower(item.ID)
+		if !validID(id) || seen[id] {
+			return in, errCollagePhotoMissing()
+		}
+		seen[id] = true
 	}
 	return in, nil
 }
